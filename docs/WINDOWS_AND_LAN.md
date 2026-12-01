@@ -200,7 +200,13 @@ copies the built game into one ZIP:
   `game_options.toml` and `psx_game_version.txt`;
 - `bios\`, `assets\` and `mods\bundled\`;
 - the friends' `Play.bat`, `Play_with_log.bat` and `START_HERE.txt`
-  (`windows/share/`).
+  (`windows/share/`);
+- `licenses\`: this project's LICENSE and NOTICE, the framework's licence,
+  permissions, third-party notices and runtime licences, and the licences of
+  the launcher, recomp-net, rbengine and each shared core (recomp-image-core
+  is PolyForm Noncommercial);
+- `SHARED_BUILD.txt`: the build's version, source commit and the exe's
+  SHA-256. Every PC in a match must show the same SHA-256.
 The ZIP lands in `C:\RecompDev\BugsBunnyTazRecomp\share\`. Friends extract
 it and start `Play.bat`; they build nothing. After every new `Setup.bat`
 run, the host makes and sends a new ZIP. The text below describes the

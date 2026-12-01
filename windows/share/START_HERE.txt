@@ -47,5 +47,7 @@ want to keep your own saves, copy the saves folder somewhere else before
 you join a match.
 
 SOMETHING WRONG?
+Cannot join the host's match? Open SHARED_BUILD.txt: everyone's SHA-256
+line must be the same. If yours differs, get the host's newest ZIP.
 Start the game with Play_with_log.bat. When it closes, it shows one ZIP
 file under reports\: send that file to the host.
