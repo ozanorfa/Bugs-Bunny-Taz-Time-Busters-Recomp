@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "profile": "bbt-openbios-arm64-dev-v1",
+  "revision": 1,
+  "game": "SLUS-01144",
+  "title_profile": "none: the bbt.* mods are agreed by content negotiation (game.toml [netplay] content_negotiation = true) and the 0.<N>.0 version in every bbt.* package",
+  "use": "developer tests on Macs: several peers of one build on one Mac, through Direct IP, host relay or the launcher's LAN room",
+  "host": "macOS arm64, the same executable artifact on every peer",
+  "backend": "ENHANCED with built-in LLE OpenBIOS and sealed interpreted overlays",
+  "required_optional_cpu_features": 0,
+  "fp_contract": 1,
+  "bios": {"image_id": "OPENBIOS", "image_wordsum": "C4DAEB88"},
+  "session": {
+    "slots": "2 or 3",
+    "players": "2 or 3",
+    "rollback": "on, or off for delay sync",
+    "observer": false,
+    "aspect": "native 4:3 only",
+    "scope": "any route: BBT's 3-peer tests use host relay and the room test uses the lobby, which the framework does not count as direct loopback"
+  },
+  "authoritative_renderer": "software 1x; software or OpenGL presentation stays local",
+  "evidence": "BBT's netplay tests on one Mac (tests/test_game_net.py, test_game_lanroom.py, soak_netplay.py): state digests equal on every peer",
+  "excluded": ["matches with Windows PCs", "cross-build compatibility", "Vulkan presentation", "spectators", "other BIOS images"]
+}

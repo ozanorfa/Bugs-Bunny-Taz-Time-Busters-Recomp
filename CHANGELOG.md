@@ -37,6 +37,17 @@ room refuses a guest whose packages are another version. A version marked
   enemy, as in the original.
 
 ### Changed
+- **Newer framework:** psxrecomp `6cf17f85` (2026-11-27) and recomp-ui
+  `a74258b` (2026-11-30); before, `d9605697` and `839a6f9`. For players:
+  - The LAN room now measures the delay between the PCs, so the automatic
+    input delay fits the connection instead of a fixed guess.
+  - Every PC in a match must run the very same game file, so everyone uses
+    the same ready-built download. PCs that each built the game themselves
+    can no longer play together.
+  - The game declares which computers it is qualified for: Windows x64 for
+    matches, Macs for our own tests.
+
+  Not yet tried on Windows.
 - **Matches tolerate short silences.** A match ends on every PC when one PC
   goes silent. The start files now wait 5 seconds before that, instead of the
   framework's 1.5 seconds, because matches over Radmin VPN ended after a few

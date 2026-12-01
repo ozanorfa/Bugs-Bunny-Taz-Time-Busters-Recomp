@@ -11,8 +11,9 @@ our mods"):
   6-pane window rewritten once on each peer): the match plays into Granwich
   with the mod active on both, and the peers' machine digests agree on
   every tick both logged;
-- one peer with the mod and one without: the match never starts (both wait
-  at tick 0 with "LAN content differs between peers");
+- one peer with the mod and one without: the match never starts ("LAN
+  content differs between peers"; see test_2 for how that ends on newer
+  framework pins);
 - both peers on Quick start (defaults: no logos, no intro, short loading
   screens, 2x CD speed) and the flag: they act on both peers alike and the
   digests still agree.
@@ -133,24 +134,37 @@ class NetplayWithMods(unittest.TestCase):
         self.assertGreater(last, loaded_at + 200, "no digests after the level load")
 
     def test_2_different_mods_do_not_start(self):
+        """One peer with the flag, one without: the match never starts. Up to
+        psxrecomp d9605697 both peers waited at tick 0 ("content_mismatch").
+        From 6cf17f85 on, the content check is part of the host-profile
+        agreement: a peer may log CONTENT_DIFFERS and end ("netplay refused:
+        host_profile_remote_rejected"), and the other one waits
+        ("host_profile_confirmation_mismatch") until the admit-stall timeout
+        sends it back. Either way no peer gets past tick 0."""
         build = need_build()
+        stalls = ("content_mismatch", "host_profile_confirmation_mismatch")
         with NetMatch(build, "net-other-mods", [FLAG, {}]) as m:
             deadline = time.monotonic() + 30
-            seen = set()
-            while time.monotonic() < deadline and len(seen) < 2:
-                m.check_alive()
+            stopped = set()
+            while time.monotonic() < deadline and len(stopped) < 2:
                 for peer in m.peers:
+                    if peer.slot in stopped:
+                        continue
+                    if peer.proc is not None and peer.proc.poll() is not None:
+                        stopped.add(peer.slot)          # refused and ended
+                        continue
                     s = peer.status()
                     self.assertEqual(s["tick"], 0, f"peer {peer.slot} started playing: {s}")
-                    if s["stall"] == "content_mismatch":
-                        seen.add(peer.slot)
+                    if s["stall"] in stalls:
+                        stopped.add(peer.slot)
                 time.sleep(0.5)
-            self.assertEqual(seen, {0, 1}, "the peers did not stop at the content check")
+            self.assertEqual(stopped, {0, 1}, "the peers did not stop at the content check")
             time.sleep(2)
             for peer in m.peers:
-                self.assertEqual(peer.status()["tick"], 0, f"peer {peer.slot} started playing")
-        for peer in m.peers:
-            self.assertIn(CONTENT_DIFFERS, peer.log_text(), f"peer {peer.slot} did not say why")
+                if peer.proc is None or peer.proc.poll() is None:
+                    self.assertEqual(peer.status()["tick"], 0, f"peer {peer.slot} started playing")
+        logs = [peer.log_text() for peer in m.peers]
+        self.assertTrue(any(CONTENT_DIFFERS in t for t in logs), "no peer said why")
 
 
     def test_3_quick_start_in_a_match(self):
@@ -414,10 +428,18 @@ class NetplayWithMods(unittest.TestCase):
                 return {k[len(V):]: v for k, v in peer.client.counters().items() if k.startswith(V)}
 
             before = [own(pe) for pe in m.peers]
-            for pe in m.peers:
-                w = pe.client.u32(bugs + 0x64)
-                pe.client.write_u32(bugs + 0x64, (w & 0xFFFF) | (6 << 16))
-                pe.client.write_u32(bugs + 0x24, pe.client.u32(bugs + 0x24) | 0x40000000)
+            # A rollback can undo a one-off debug write (FF's lesson,
+            # LESSONS.md "Netplay correctness"), so the hit is written again
+            # on a peer until Bugs is dying (0x10) or out (0x01) there.
+            for _ in range(20):
+                pending = [pe for pe in m.peers if not pe.client.u8(0x800100A2) & 0x11]
+                if not pending:
+                    break
+                for pe in pending:
+                    w = pe.client.u32(bugs + 0x64)
+                    pe.client.write_u32(bugs + 0x64, (w & 0xFFFF) | (6 << 16))
+                    pe.client.write_u32(bugs + 0x24, pe.client.u32(bugs + 0x24) | 0x40000000)
+                c.wait_frames(30)
             self.assertTrue(c.wait_until(lambda: all(pe.client.u8(0x800100A2) & 1 for pe in m.peers),
                                          600, 5), "Bugs did not go out")
             c.wait_frames(180)

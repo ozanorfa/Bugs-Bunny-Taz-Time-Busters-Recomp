@@ -102,6 +102,46 @@ target_sources(psx-runtime PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/mods/mod_blocks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/mods/mod_blocks_runtime.c")
 
+# psxrecomp 6cf17f85: mips-recomp-core requires C++20 (PUBLIC cxx_std_20), which
+# makes the runtime's header-only fmt (recompiler/src/ps1_exe_parser.cpp,
+# config_loader.cpp) take its consteval path, and Apple clang 21 rejects fmt's
+# own format strings there. Upstream sets FMT_CONSTEVAL empty on its fmt target
+# for exactly this (recompiler/CMakeLists.txt, "if(NOT MSVC)"), but psx-runtime
+# does not link that target. Same define, game side; no framework file touched
+# (user: "Yes, both", 2026-12-01). Drop it once upstream covers psx-runtime.
+if(NOT MSVC)
+    target_compile_definitions(psx-runtime PRIVATE FMT_CONSTEVAL=)
+endif()
+
+# Netplay host-profile catalog (src/mods/bbt_host_profiles.c). From psxrecomp
+# b34d101f on, a match starts only on a host profile the title declares. Each
+# rule's qualification is the SHA-256 of its contract in netplay/, so a build
+# whose contract changed cannot meet an older one. On a framework without
+# that API the source compiles to nothing.
+set(BBT_HOST_CONTRACT_X64 "${CMAKE_CURRENT_SOURCE_DIR}/netplay/bbt-openbios-x64-v1.json")
+set(BBT_HOST_CONTRACT_ARM64 "${CMAKE_CURRENT_SOURCE_DIR}/netplay/bbt-openbios-arm64-dev-v1.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${BBT_HOST_CONTRACT_X64}" "${BBT_HOST_CONTRACT_ARM64}")
+file(SHA256 "${BBT_HOST_CONTRACT_X64}" BBT_HOST_QUALIFICATION_X64_SHA256)
+file(SHA256 "${BBT_HOST_CONTRACT_ARM64}" BBT_HOST_QUALIFICATION_ARM64_DEV_SHA256)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bbt-netplay")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bbt-netplay/bbt_host_profiles_contract.h"
+    CONTENT "#define BBT_HOST_QUALIFICATION_X64_SHA256 \"@BBT_HOST_QUALIFICATION_X64_SHA256@\"\n#define BBT_HOST_QUALIFICATION_ARM64_DEV_SHA256 \"@BBT_HOST_QUALIFICATION_ARM64_DEV_SHA256@\"\n"
+    @ONLY)
+target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/bbt-netplay")
+if(TARGET psx-runtime-pgxp)   # optional PGXP sibling: it gets the source too
+    target_include_directories(psx-runtime-pgxp PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/bbt-netplay")
+endif()
+if(COMMAND psxrecomp_add_implementation)
+    psxrecomp_add_implementation(psx-runtime
+        NAME bbt-host-profile CONTRACT bbt-host-profiles-v1
+        HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/mods/bbt_host_profiles.c"
+        LLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/mods/bbt_host_profiles.c"
+        CONTRACT_FILES "${BBT_HOST_CONTRACT_X64}" "${BBT_HOST_CONTRACT_ARM64}")
+else()
+    target_sources(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/mods/bbt_host_profiles.c")
+endif()
+
 # Stage runtime configs next to the exe for direct build/ launches. Only copy
 # files that exist — never fail POST_BUILD when game_options.toml is absent.
 foreach(_PSX_RUNTIME_CONFIG game.toml game_3p.toml game_options.toml)
