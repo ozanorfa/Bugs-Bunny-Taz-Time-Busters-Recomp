@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "profile": "bbt-openbios-x64-v1",
+  "revision": 1,
+  "game": "SLUS-01144",
+  "title_profile": "none: the bbt.* mods are agreed by content negotiation (game.toml [netplay] content_negotiation = true) and the 0.<N>.0 version in every bbt.* package",
+  "use": "matches between players' Windows PCs (LAN room, Direct IP, Radmin VPN)",
+  "host": "Windows x64, the same executable artifact on every peer",
+  "backend": "ENHANCED with built-in LLE OpenBIOS and sealed interpreted overlays",
+  "required_optional_cpu_features": 0,
+  "fp_contract": 2,
+  "bios": {"image_id": "OPENBIOS", "image_wordsum": "C4DAEB88"},
+  "session": {
+    "slots": "2 or 3",
+    "players": "2 or 3",
+    "rollback": "on, or off for delay sync",
+    "observer": false,
+    "aspect": "native 4:3 only"
+  },
+  "authoritative_renderer": "software 1x; software or OpenGL presentation stays local",
+  "evidence": "BBT's netplay tests (tests/test_game_net.py, test_game_lanroom.py, soak_netplay.py) and the players' test days",
+  "excluded": ["cross-build compatibility", "matches with Mac or Linux peers", "Vulkan presentation", "spectators", "other BIOS images"]
+}

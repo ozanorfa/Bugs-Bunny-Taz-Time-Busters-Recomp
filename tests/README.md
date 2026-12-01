@@ -156,7 +156,9 @@ run against `build-release`, which holds your own mod selection
   used. Both on the Turkish flag (`bbt.decor`): the host plays into
   Granwich, the mod is active on both peers, and the machine digests both
   logged every 32 ticks agree. One peer with the mod and one without: the
-  match never starts ("LAN content differs between peers"). Both on Quick
+  match never starts ("LAN content differs between peers"; from psxrecomp
+  6cf17f85 on, through the host-profile agreement: a peer may end with
+  "host_profile_remote_rejected" while the other returns to the lobby). Both on Quick
   start and the flag: they act alike on both peers and the digests agree. Both on
   Quick start and the own view, each in a hidden OpenGL window
   (`NetMatch(window=True)`, GL scale capped at 2x with `PSX_GL_MAX_DIM`):
