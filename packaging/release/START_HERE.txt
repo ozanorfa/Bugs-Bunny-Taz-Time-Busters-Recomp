@@ -38,7 +38,8 @@ Nothing needs to be set in Mods. Out of the box:
 - Decorations are off. To hang a Turkish flag from the windows of Granny's
   house: Mods -> Decorations.
 - The picture is drawn in true colour, without the PlayStation's dither
-  pattern. To bring it back: Settings -> Display -> Dithering = Console.
+  pattern. To bring it back: Settings -> Display -> Dithering = on (the
+  game's own menu calls it Console).
 
 PLAYING TOGETHER (over the internet with Radmin VPN, or on a home LAN)
 Details: PLAYING_TOGETHER.md. In short:

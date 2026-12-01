@@ -100,7 +100,7 @@ selection on every PC, and the guests' own selections are left as they were.
 
 The picture: the game draws in true colour, without the PlayStation's
 dither pattern of fine dots. To get the dots back: Settings -> Display ->
-Dithering = Console. This and the framework's other look options
+Dithering = on (in the game's own menu: Console). This and the framework's other look options
 (Smoothing, Texture filtering, Internal Resolution, CRT Filter, ...) are
 each PC's own choice, also in a match.
 

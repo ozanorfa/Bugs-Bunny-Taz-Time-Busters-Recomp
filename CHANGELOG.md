@@ -61,8 +61,9 @@ room refuses a guest whose packages are another version. A version marked
   the match about 20 seconds later on every PC (a framework issue, found in
   a test with three games on one Mac).
 - **True colour by default:** the picture is drawn without the PlayStation's
-  dither pattern. To bring it back: Settings -> Display -> Dithering =
-  Console (since the framework update; before, Mods -> Image Filtering).
+  dither pattern. To bring it back: Settings -> Display -> Dithering = on
+  (the game's own menu calls it Console; before the framework update it was
+  Mods -> Image Filtering).
 - **The Turkish flag is off by default.** To turn it on: Mods ->
   Decorations. In a LAN room the host's choice counts for every PC.
 - The launcher no longer labels Own View and Third Character "in development".
