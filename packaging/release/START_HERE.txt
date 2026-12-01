@@ -17,10 +17,15 @@ FIRST START (once)
    from inside the ZIP: it cannot find its files there and cannot keep your
    settings or saves. Keep the folder somewhere ordinary, like Desktop or
    Documents (not Program Files).
-2. In the extracted folder, double-click BugsBunnyTaz_Recompiled.exe.
+2. In the extracted folder, double-click Play.bat (Play_with_log.bat does
+   the same and keeps a log to send if something goes wrong). Start the
+   game with one of these two, not with the .exe: they set the options
+   every match was tested with.
    If Windows says "Windows protected your PC": click "More info", then
    "Run anyway". (The game is not signed with a paid certificate, so
-   Windows asks about it.)
+   Windows asks about it.) On a new Windows 11 PC, Smart App Control may
+   block the game with no "Run anyway": look in Windows Security -> App &
+   browser control -> Smart App Control.
 3. The launcher asks for your disc: choose your .cue file. It checks that
    it is the original USA disc.
 4. Your controller: on the first screen, card PLAYER 1, choose it below
@@ -43,8 +48,10 @@ Nothing needs to be set in Mods. Out of the box:
 
 PLAYING TOGETHER (over the internet with Radmin VPN, or on a home LAN)
 Details: PLAYING_TOGETHER.md. In short:
-- Everyone uses this same ZIP. Over the internet everyone installs Radmin
-  VPN and joins the same Radmin network.
+- Everyone uses this same ZIP, the host too: a PC whose game file differs
+  in any way (for example one built on that PC) cannot join the match.
+  Over the internet everyone installs Radmin VPN and joins the same Radmin
+  network.
 - Host: NETPLAY -> LAN / Direct IP -> Host Lobby -> Create Lobby.
   Guests: NETPLAY -> LAN / Direct IP -> Join Direct with the host's Radmin
   IP (26.x.x.x) and port 7777.
@@ -57,11 +64,11 @@ Details: PLAYING_TOGETHER.md. In short:
 
 SAVES
 A match is played on the host's memory card, so the host keeps the
-campaign. Each guest also keeps a copy of it (saves/netplay/card1.mcd); to
-continue the same campaign as host later, first copy that file to a new
-name (e.g. saves/campaign.mcd), then pick the copy for memory card 1 in the
-launcher's Memory Card panel (Browse). Not the file itself: the next match
-you join as a guest writes the host's card into it.
+campaign. Known problem in this version (in the framework the game is
+built on): when you join a match as a guest, the host's card is written
+into YOUR memory card 1 in this folder (saves/card1.mcd). If you want to
+keep your own saves, copy the saves folder somewhere else before you join
+a match as a guest. The host's own card is not touched.
 
 Your settings and saves are in this folder. When updating to a new
 version, extract it to a new folder and copy your saves/ folder (and

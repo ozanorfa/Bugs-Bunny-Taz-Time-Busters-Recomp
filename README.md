@@ -195,20 +195,21 @@ The game starts in its launcher:
 
 ## Playing on Windows
 
-Today players use a players' ZIP. It holds no game data and no game code.
-Each PC builds the game once from its own disc:
-1. Extract the ZIP.
-2. Double-click `Setup.bat`.
-3. Choose the disc once.
-4. Play from the desktop shortcut.
+Players use one ready-built ZIP: everyone gets the same game file. Since the
+framework update of 2026-12-01, every PC in a match must run the very same
+executable, so PCs that build the game themselves can no longer play
+together.
+1. Extract the ZIP into a new folder.
+2. Double-click `Play.bat`.
+3. Choose your own disc's `.cue` once. No game data is included.
+4. Play; for a match see `PLAYING_TOGETHER.md` in the ZIP.
 
-The ZIP is made with `tools/make_player_zip.py`. See
-[windows/START_HERE.txt](windows/START_HERE.txt) and
-[docs/WINDOWS_AND_LAN.md](docs/WINDOWS_AND_LAN.md), section 8.
-
-A ready-built package (extract, point it at the disc, play) is planned to
-replace this. It will be shared privately with players, because it holds the
-compiled game.
+The ZIP contains code recompiled from the game's program, and no disc data.
+It is made on a Windows PC with `windows/Make_Release.bat` (the framework's
+release packager); see
+[docs/WINDOWS_AND_LAN.md](docs/WINDOWS_AND_LAN.md), section 9, and
+[packaging/release/START_HERE.txt](packaging/release/START_HERE.txt). Each
+release is published only on the maintainer's word.
 
 On a Mac there is no players' package: build the game as in
 [Building (developers)](#building-developers).
@@ -217,7 +218,7 @@ On a Mac there is no players' package: build the game as in
 
 [docs/WINDOWS_AND_LAN.md](docs/WINDOWS_AND_LAN.md) covers three topics:
 - building on a Windows PC;
-- the players' ZIP;
+- the ready-built ZIP (and the older self-build players' ZIP);
 - a LAN or Radmin VPN match between two or three machines.
 
 The disc copy sits next to the repository (`../disc/`, as `game.toml` says).
@@ -241,9 +242,9 @@ Three players need `game_3p.toml`, which `tools/make_3p_toml.py` writes from
 are in [mods/preloaded/packages/](mods/preloaded/packages). The tests are in
 [tests/](tests).
 
-The framework's prebuilt packager (`scripts/package_release.sh`) ships code
-recompiled from the game's program. It is for developers only, not for
-sharing; see `psxrecomp/docs/RELEASING_A_TITLE.md`.
+The framework's release packager (`psxrecomp/tools/package_title_release.ps1`,
+run by `windows/Make_Release.bat`) builds the ready-built ZIP on Windows; see
+`psxrecomp/docs/RELEASING_A_TITLE.md`.
 
 ### Symbols
 

@@ -1,5 +1,13 @@
-# Shared optimized release builder; run scripts/package_release.sh --channel public.
-# Requires the title disc for generation and fresh private boot training.
+# The ready-built ZIP (decisions 2026-11-18 / 2026-11-26: one prebuilt EXE for
+# every player; from psxrecomp b34d101f on every PC in a match must run the
+# very same executable). Cut on a Windows PC, in a git checkout, with
+# windows/Make_Release.bat (which prepares your disc in disc/ the first time):
+#   psxrecomp/tools/package_title_release.ps1 --channel playtest --platform windows
+# The packager regenerates the game C from that disc, builds Release with
+# PSX_DEBUG_TOOLS=OFF, boots it once for profile training, and refuses any disc
+# image, retail BIOS, save, personal setting or C source in the package.
+# Channel: playtest. The public channel refuses the built-in cd-speed and
+# fast-loading mod packages, which this build stages (as for Fighting Force).
 schema = 1
 
 [product]
@@ -35,7 +43,12 @@ ship = true
 
 [payload]
 start_here = "packaging/release/START_HERE.txt"
-files = ["README.md", { from = "docs/PLAYING_TOGETHER.md", to = "PLAYING_TOGETHER.md" }]
+# Play.bat / Play_with_log.bat start the exe with the options every match was
+# tested with (GL 2x cap, no runtime compiler, 5 s liveness); START_HERE.txt
+# tells players to start the game with them.
+files = ["README.md", { from = "docs/PLAYING_TOGETHER.md", to = "PLAYING_TOGETHER.md" },
+         { from = "packaging/release/windows/Play.bat", to = "Play.bat" },
+         { from = "packaging/release/windows/Play_with_log.bat", to = "Play_with_log.bat" }]
 
 [linux]
 app_run = "packaging/linux/AppRun"

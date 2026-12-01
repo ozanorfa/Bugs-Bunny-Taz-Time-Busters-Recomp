@@ -28,6 +28,14 @@ Radmin VPN.
 
 ## What has to be identical on both machines
 
+**From psxrecomp 6cf17f85 on (this repository since 2026-12-01), every PC in
+a match must run the very same executable file.** The framework compares
+the running EXE's SHA-256 before the match starts and refuses a peer whose
+file differs (`PSX_HOST_BUILD_MISMATCH`). Two PCs that each built the game
+themselves, even from the same commit, have different files. So matches are
+played from one ready-built ZIP (section 9), the host included. The table
+below is what else the framework checks.
+
 A match only starts, and only stays in step, when the peers run the same
 game. The framework checks some of it, not all:
 
@@ -190,7 +198,11 @@ Then:
 
 ## 8. The package for the players (one ZIP, built by each PC)
 
-This is today's route. The ZIP holds no game data and no game code; each
+**No longer usable for matches** from psxrecomp 6cf17f85 on: each PC's own
+build is a different executable, and the framework refuses such peers. Use
+the ready-built ZIP (section 9). Kept here for offline play and history.
+
+This was the route until 2026-12-01. The ZIP holds no game data and no game code; each
 player's PC builds the game once from their own disc. Nothing is
 installed: Python comes with the ZIP, and the framework's compiler pack
 downloads itself once. A ready-built package is planned to replace it (see
@@ -272,6 +284,43 @@ Linux) host:
 - The start files' settings ship as a `Play.bat` in the package.
 
 It has not been built yet.
+
+## 9. The ready-built ZIP (one EXE for everyone)
+
+Made on the maintainer's Windows PC with the framework's release packager
+(`psxrecomp/tools/package_title_release.ps1`, configured by
+`packaging/release.toml`). The packager runs only on Windows or Linux; it
+refuses macOS.
+
+1. Tools: Git, Python 3.11+, and MSYS2 MinGW-w64 with gcc, g++, objdump,
+   cmake and ninja in `C:\msys64\mingw64\bin`. In the "MSYS2 MINGW64"
+   window:
+
+   ```bash
+   pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-binutils
+   ```
+
+2. A git checkout of this repository with its submodules:
+
+   ```bat
+   git clone --recurse-submodules https://github.com/ozanorfa/Bugs-Bunny-Taz-Time-Busters-Recomp.git
+   ```
+
+3. Double-click `windows\Make_Release.bat`. It updates the submodules,
+   asks once for your disc's `.cue` and prepares it in `disc\` (the
+   framework's `tools\prepare_disc.py`, which checks the dump), regenerates
+   the game C from it, builds Release (no debug tools),
+   boots the game once hidden and muted for profile training, and writes
+   `dist\BugsBunnyTazRecomp-v<VERSION>-playtest-windows-x64.zip` and its
+   `.sha256`.
+
+The ZIP holds the compiled game and no disc data: each player chooses their
+own `.cue` once. Inside it are the exe, `game.toml` (the 3-player config),
+`Play.bat`, `Play_with_log.bat` (the tested options: GL 2x, no runtime
+compiler, 5 s liveness), `START_HERE.txt`, `README.md` and
+`PLAYING_TOGETHER.md`. Everyone, the host too, unzips this same ZIP into a
+new folder and starts `Play.bat`. Not yet run on Windows: the first run is
+the test day.
 
 ## Known limits
 

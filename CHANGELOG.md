@@ -25,6 +25,12 @@ room refuses a guest whose packages are another version. A version marked
   its last-run report, the installed version and, after a crash, the crash
   note into one ZIP under `reports\`, then opens that folder. It keeps the
   newest 20.
+- **A ready-built ZIP for Windows.** `windows/Make_Release.bat` makes it on
+  a Windows PC with the framework's release packager. Everyone, the host
+  included, extracts the same ZIP and starts `Play.bat`, which sets the
+  options the matches were tested with. Each player still chooses their own
+  disc once. It replaces the ZIP where each PC built the game itself, which
+  can no longer join matches. Not yet run on Windows.
 - **A public repository** with an MIT license (see `NOTICE.md` for the parts
   that keep other terms), this changelog, and a README covering the original
   PlayStation game, what this project is and each mod with pictures.
