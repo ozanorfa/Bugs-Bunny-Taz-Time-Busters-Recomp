@@ -11,9 +11,11 @@ player full screen with its own camera.
 
 ## What everyone needs
 
-- The players' ZIP (`BugsBunnyTaz3P_v<version>_<commit>.zip`): the very
-  same version on every PC. Everyone in a match needs the same version; a
-  different one is refused, or starts and then drifts apart during play.
+- The players' ZIP (`BugsBunnyTaz3P_v<version>_<commit>.zip`): only the
+  host runs it. Since 2026-12-01 every PC in a match must run the very same
+  game file, so the host builds once with Setup.bat and shares the build
+  with `Share_Game.bat`; friends extract that ZIP and start `Play.bat`. A
+  game built on another PC, or an older shared ZIP, is refused.
   The ZIP holds no game data and no game code: each PC builds the game
   once from its own disc. (A ready-built package, with no build step on
   the players' PCs, is planned; until it exists this ZIP is the way.)
@@ -97,10 +99,10 @@ In a LAN room only the host's Mods count: the room plays the host's
 selection on every PC, and the guests' own selections are left as they were.
 
 The picture: the game draws in true colour, without the PlayStation's
-dither pattern of fine dots. To get the dots back: Mods -> Image Filtering,
-turn the feature on (it is off by default), then Dithering = Native (PS1).
-This and the framework's other look options (Image Filtering, Internal
-Resolution, CRT Filter, ...) are each PC's own choice, also in a match.
+dither pattern of fine dots. To get the dots back: Settings -> Display ->
+Dithering = Console. This and the framework's other look options
+(Smoothing, Texture filtering, Internal Resolution, CRT Filter, ...) are
+each PC's own choice, also in a match.
 
 ## Starting a match
 
@@ -186,7 +188,8 @@ Radmin VPN matches ended after a few minutes with no PC crashed).
 Extract the new ZIP and run its `Setup.bat`. It updates
 `C:\RecompDev\BugsBunnyTazRecomp`, keeps the saves, settings and the disc
 path, and builds again (the game code is generated again only when the
-recompiler's inputs changed). Everyone in a match needs the same version.
+recompiler's inputs changed). After that, the host makes and sends a new
+shared ZIP: everyone in a match needs the same shared build.
 
 ## If something goes wrong
 
@@ -197,6 +200,6 @@ recompiler's inputs changed). Everyone in a match needs the same version.
 | Setup stops while downloading ("504", no internet) | Run Setup.bat again later. |
 | "No .bin file next to that .cue" | Put the dump's `.cue` and `.bin` in one folder. |
 | Setup says the disc digests do not match | It is not the original USA disc (or a damaged dump). |
-| "Content differs between peers" or a version message in the room | Not everyone has the same version: everyone runs the newest ZIP's Setup.bat. |
+| "Content differs between peers", a version message, or a refused join in the room | Not everyone runs the host's newest shared build: compare the SHA-256 line in everyone's `SHARED_BUILD.txt`, and use the host's newest ZIP. |
 | "No response" on Join Direct | Press Join Direct again; then check the host's firewall (step 6 above). |
 | Something else in a match (lag, choppy sound, a freeze) | Play on, close the game, and everyone sends the report file that opens (the log in it holds the netplay delay, rollbacks and errors). |

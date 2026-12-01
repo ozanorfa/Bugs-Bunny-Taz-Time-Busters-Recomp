@@ -56,8 +56,7 @@ OUT OF THE BOX (nothing to set in Mods)
 - Decorations are off. To hang a Turkish flag from the windows of Granny's
   house: Mods - Decorations.
 - The picture is drawn in true colour, without the PlayStation's dither
-  pattern. To bring it back: Mods - Image Filtering, turn it on, then
-  Dithering = Native (PS1).
+  pattern. To bring it back: Settings - Display - Dithering = Console.
 
 PLAYING TOGETHER (Radmin VPN over the internet, or a home LAN)
 - Everyone plays the host's build: the host runs Share_Game.bat after
@@ -94,7 +93,8 @@ file itself: the next match you join writes the host's card into it.
 
 UPDATING
 Extract the new ZIP and run its Setup.bat. Your saves, settings and disc
-path stay. Everyone in a match needs the same version.
+path stay. Then make and send a new ZIP with Share_Game.bat: everyone in
+a match needs the same shared build.
 
 IF SOMETHING GOES WRONG
 - Setup stopped: select all the text in its window, copy it and send it to
@@ -113,6 +113,7 @@ IF SOMETHING GOES WRONG
   the next match.
 - Online, everyone sets only their own PLAYER 1; PLAYER 2 and 3 are for
   several players on one PC.
-- "Content differs" or a version message in the room: not everyone has the
-  same version; everyone runs the newest Setup.bat.
+- "Content differs", a version message or a refused join in the room: not
+  everyone runs your newest shared build. Compare the SHA-256 line in
+  everyone's SHARED_BUILD.txt; send your newest ZIP from Share_Game.bat.
 - More: BugsBunnyTazRecomp\docs\PLAYING_TOGETHER.md

@@ -158,10 +158,10 @@ view:
 ### The picture
 
 The game draws in true colour, without the PlayStation's dither pattern of
-fine dots. To bring the dots back: Mods -> Image Filtering, turn it on, then
-Dithering = Native (PS1). The framework's look options (Image Filtering,
-Internal Resolution, CRT Filter, ...) are each PC's own choice, also in a
-match.
+fine dots. To bring the dots back: Settings -> Display -> Dithering =
+Console. The framework's look options (Dithering, Smoothing, Texture
+filtering, Internal Resolution, CRT Filter, ...) are each PC's own choice,
+also in a match.
 
 ### Decorations
 
