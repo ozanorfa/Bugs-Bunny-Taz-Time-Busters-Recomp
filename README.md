@@ -195,20 +195,22 @@ The game starts in its launcher:
 
 ## Playing on Windows
 
-Today players use a players' ZIP. It holds no game data and no game code.
-Each PC builds the game once from its own disc:
-1. Extract the ZIP.
-2. Double-click `Setup.bat`.
-3. Choose the disc once.
-4. Play from the desktop shortcut.
+The host builds the game once, and everyone plays that same build. Since
+the framework update of 2026-12-01, every PC in a match must run the very
+same game file, and a game each PC builds itself is a different file.
+- **Host:**
+  1. Extract the players' ZIP.
+  2. Double-click `Setup.bat` and choose the disc once. It builds the game
+     on the host's PC.
+  3. Double-click `Share_Game.bat`. It puts the built game into one ZIP for
+     the friends.
+- **Friends:** extract the host's ZIP, start `Play.bat`, and choose their
+  own disc once. Nothing is built or installed on their PCs.
 
-The ZIP is made with `tools/make_player_zip.py`. See
-[windows/START_HERE.txt](windows/START_HERE.txt) and
+Neither ZIP holds any game data. The players' ZIP is made with
+`tools/make_player_zip.py`; see [windows/START_HERE.txt](windows/START_HERE.txt),
+[windows/share/START_HERE.txt](windows/share/START_HERE.txt) and
 [docs/WINDOWS_AND_LAN.md](docs/WINDOWS_AND_LAN.md), section 8.
-
-A ready-built package (extract, point it at the disc, play) is planned to
-replace this. It will be shared privately with players, because it holds the
-compiled game.
 
 On a Mac there is no players' package: build the game as in
 [Building (developers)](#building-developers).

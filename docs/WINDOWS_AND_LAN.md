@@ -188,7 +188,23 @@ Then:
   the first difference. None means both machines ran the same game. The
   `rb live dig ... sim=...` lines every 32 ticks are the per-tick digests.
 
-## 8. The package for the players (one ZIP, built by each PC)
+## 8. The package for the players (built on the host's PC, shared to friends)
+
+**Since 2026-12-01 (psxrecomp 6cf17f85):** every PC in a match must run the
+very same executable. The runtime puts its build date into the file
+(`crash_trace.c`), so two PCs that each build the game never match. So only
+the host runs `Setup.bat`. Then the host runs `Share_Game.bat` (next to
+`Setup.bat` in the ZIP, and in `windows\` of the install folder), which
+copies the built game into one ZIP:
+- the exe and its DLLs, `*.execution.json`, `game_3p.toml`,
+  `game_options.toml` and `psx_game_version.txt`;
+- `bios\`, `assets\` and `mods\bundled\`;
+- the friends' `Play.bat`, `Play_with_log.bat` and `START_HERE.txt`
+  (`windows/share/`).
+The ZIP lands in `C:\RecompDev\BugsBunnyTazRecomp\share\`. Friends extract
+it and start `Play.bat`; they build nothing. After every new `Setup.bat`
+run, the host makes and sends a new ZIP. The text below describes the
+players' ZIP itself.
 
 This is today's route. The ZIP holds no game data and no game code; each
 player's PC builds the game once from their own disc. Nothing is

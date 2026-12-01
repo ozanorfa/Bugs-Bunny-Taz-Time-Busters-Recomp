@@ -25,6 +25,11 @@ room refuses a guest whose packages are another version. A version marked
   its last-run report, the installed version and, after a crash, the crash
   note into one ZIP under `reports\`, then opens that folder. It keeps the
   newest 20.
+- **The host shares the game.** After `Setup.bat`, the host runs
+  `Share_Game.bat`, which puts the built game into one ZIP. Friends extract
+  it and start `Play.bat`: nothing is built or installed on their PCs, and
+  everyone plays the same game file, which the newer framework requires
+  for a match. Not yet tried on Windows.
 - **A public repository** with an MIT license (see `NOTICE.md` for the parts
   that keep other terms), this changelog, and a README covering the original
   PlayStation game, what this project is and each mod with pictures.

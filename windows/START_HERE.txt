@@ -6,6 +6,12 @@ as a third playable character and up to three players, each on their own
 PC. Nothing in this ZIP comes from the game: your PC builds it once from
 your own disc.
 
+WHO RUNS THIS ZIP: only the HOST. Every PC in a match must run the very
+same game file, and a game each PC builds itself is a different file. So
+the host builds once with Setup.bat, then runs Share_Game.bat (next to
+Setup.bat) and gives the ZIP it makes to the friends. Friends extract
+that ZIP and start Play.bat: they do not run Setup.bat.
+
 YOU NEED
 - Windows 10 (version 1903 or newer) or 11, 64-bit.
 - Internet for the first setup (the compiler downloads itself once).
@@ -54,7 +60,10 @@ OUT OF THE BOX (nothing to set in Mods)
   Dithering = Native (PS1).
 
 PLAYING TOGETHER (Radmin VPN over the internet, or a home LAN)
-- Everyone needs the same version of this ZIP.
+- Everyone plays the host's build: the host runs Share_Game.bat after
+  Setup.bat and gives that ZIP to the friends (they extract it and start
+  Play.bat). After a new Setup.bat run, make and send a new ZIP: an older
+  or self-built game cannot join.
 - Before every match, everyone starts the game fresh from the desktop
   shortcut: close it first if you played offline or changed Mods since
   you opened it. If the host changes Mods between matches, everyone

@@ -1,0 +1,51 @@
+Bugs Bunny & Taz: Time Busters Recompiled
+(the game, as built and shared by the host)
+
+A native PC version of the 2000 PlayStation (PS1) game, with Daffy Duck
+as a third playable character and up to three players, each on their own
+PC. Nothing needs to be installed or built on your PC.
+
+YOU NEED
+- Windows 10 or 11 (64-bit).
+- Your own copy of the game disc as a disc image: the .cue file and its
+  .bin file(s) of Bugs Bunny & Taz: Time Busters (USA). No game data is in
+  this ZIP.
+
+FIRST START
+1. Right-click the ZIP -> "Extract All..." -> Extract. Do not start the
+   game from inside the ZIP. Keep the folder somewhere ordinary, like
+   Desktop or Documents (not Program Files).
+2. In the extracted folder, double-click Play.bat (Play_with_log.bat does
+   the same and keeps a log to send if something goes wrong).
+   If Windows says "Windows protected your PC": "More info" -> "Run
+   anyway". On a new Windows 11 PC, Smart App Control may block the game
+   with no "Run anyway": look in Windows Security -> App & browser control
+   -> Smart App Control.
+3. The launcher asks for your disc once: choose your .cue file.
+4. Your controller: card PLAYER 1, choose it below the controller picture.
+   Then PLAY to play alone, or NETPLAY for a match.
+
+A MATCH WITH FRIENDS (Radmin VPN or a home LAN)
+- Everyone uses this SAME ZIP from the host. A game file built on another
+  PC, or an older ZIP, cannot join. When the host sends a new ZIP, extract
+  it to a new folder and use that one.
+- Over the internet everyone installs Radmin VPN and joins the host's
+  Radmin network.
+- Host: NETPLAY -> LAN / Direct IP -> Host Lobby -> Create Lobby.
+  Guests: NETPLAY -> LAN / Direct IP -> Join Direct with the host's Radmin
+  IP (26.x.x.x) and port 7777.
+- When Windows Defender Firewall asks about the game: tick both "Private"
+  and "Public", then "Allow access".
+- The host presses PLAY when everyone is seated. Seat 1 is Bugs, seat 2
+  Taz, seat 3 Daffy.
+
+SAVES
+Your saves and settings are in this folder (saves\). Known problem in this
+version (in the framework the game is built on): when you join a match as
+a guest, the host's memory card is written into YOUR memory card 1. If you
+want to keep your own saves, copy the saves folder somewhere else before
+you join a match.
+
+SOMETHING WRONG?
+Start the game with Play_with_log.bat. When it closes, it shows one ZIP
+file under reports\: send that file to the host.
