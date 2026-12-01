@@ -8,6 +8,8 @@ installing anything.
 The ZIP holds no game data and no game code:
   BugsBunnyTaz3P/
     Setup.bat             double-click: copies to C:\\RecompDev, builds with the player's disc
+    Share_Game.bat        the host's second step: zips the built game for the friends
+                          (every PC in a match must run the same game file)
     START_HERE.txt        the steps (windows/START_HERE.txt, the same headings as the
                           Fighting Force ZIP's START_HERE.txt)
     BugsBunnyTazRecomp/   this repository and its submodules at HEAD (git archive:
@@ -107,9 +109,12 @@ def main() -> int:
         pth.write_text("\r\n".join(lines[:2] + PTH_EXTRA + lines[2:]) + "\r\n")
         print(f"python: {pth.name} search paths {lines[:2] + PTH_EXTRA}")
         shutil.copy2(src / "windows" / "Setup.bat", stage / TOP / "Setup.bat")
+        # the host's second step: zip the built game for the friends
+        shutil.copy2(src / "windows" / "Share_Game.bat", stage / TOP / "Share_Game.bat")
         start = (src / "windows" / "START_HERE.txt").read_text(encoding="utf-8").replace("@VERSION@", version)
         (stage / TOP / "START_HERE.txt").write_bytes(start.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8"))
-        for bat in (stage / TOP / "Setup.bat", src / "windows" / "Play.bat"):
+        for bat in (stage / TOP / "Setup.bat", stage / TOP / "Share_Game.bat", src / "windows" / "Play.bat",
+                    src / "windows" / "share" / "Play.bat", src / "windows" / "share" / "Play_with_log.bat"):
             if bat.read_bytes().replace(b"\r\n", b"").count(b"\n"):
                 sys.exit(f"{bat.name} has LF line endings in the archive (.gitattributes *.bat eol=crlf)")
         out = Path(args.out)

@@ -49,7 +49,8 @@ renderer = "opengl"
 aspect_ratio = "4:3"
 # The look the user chose (2026-11-18): true colour, without the PS1's 4x4
 # dither pattern (OpenGL only; presentation only, the game runs the same).
-# Players can change it in Mods -> Image Filtering -> Dithering.
+# Players can change it in Settings -> Display -> Dithering (since psxrecomp
+# 6cf17f85; before, Mods -> Image Filtering).
 dithering = "off"
 
 # Two / three views (mod package bbt.own-view, NOTES.md "Two views at full
