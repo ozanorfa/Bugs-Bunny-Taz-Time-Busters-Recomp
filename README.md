@@ -8,6 +8,14 @@ with a full-screen view of their own player.
 
 ![Bugs, Taz and Daffy in Granwich: Daffy kicks](docs/images/three_players.jpg)
 
+**Video:** a 1:19 gameplay video on [YouTube](https://youtu.be/fIKvR-y20tI)
+(click the picture) and a 58-second
+[Short](https://youtube.com/shorts/U6bcDrKqyhY). They show Granwich and one
+level from each era, with all three players. For the video, a simple script
+moved the three characters.
+
+<a href="https://youtu.be/fIKvR-y20tI"><img src="https://img.youtube.com/vi/fIKvR-y20tI/maxresdefault.jpg" width="480" alt="Gameplay video on YouTube: Bugs, Taz and Daffy in 3-player co-op"></a>
+
 **This repository holds no game data and no game code.** You need your own
 copy of the original PlayStation game (the USA disc, SLUS-01144). The game is
 built from that copy on your own machine.
