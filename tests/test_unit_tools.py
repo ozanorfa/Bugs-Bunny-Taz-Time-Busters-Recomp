@@ -474,7 +474,7 @@ class SoakVerdicts(unittest.TestCase):
     @staticmethod
     def played(level, **kw):
         r = {"level": level, "result": "played", "spawned": 1, "errors": {}, "textures_changed": [],
-             "frame_times": {"max_ms": 40.0, "gpu_nodes_max": 1300}}
+             "frame_times": {"frames": 2000, "max_ms": 40.0, "gpu_nodes_max": 1300}}
         r.update(kw)
         return r
 
@@ -488,9 +488,9 @@ class SoakVerdicts(unittest.TestCase):
             (self.played(30, spawned=0), "no third character"),
             (self.played(31, errors={"daffy_failed": 1}), "errors"),
             (self.played(32, textures_changed=["block 0 at (0,256)"]), "textures"),
-            (self.played(33, frame_times={"max_ms": 5200.0, "gpu_nodes_max": 1300}), "5.2 s"),
-            (self.played(34, frame_times={"max_ms": 90.0, "gpu_nodes_max": 0x40000}), "loops"),
-            (self.played(35, boot_frame_times={"max_ms": 1500.0}), "(boot)"),
+            (self.played(33, frame_times={"frames": 2000, "max_ms": 5200.0, "gpu_nodes_max": 1300}), "5.2 s"),
+            (self.played(34, frame_times={"frames": 2000, "max_ms": 90.0, "gpu_nodes_max": 0x40000}), "loops"),
+            (self.played(35, boot_frame_times={"frames": 2000, "max_ms": 1500.0}), "(boot)"),
         ]:
             with self.subTest(what):
                 found = tour.tour_problems(ok + [bad])
@@ -502,7 +502,7 @@ class SoakVerdicts(unittest.TestCase):
     @staticmethod
     def match(own_view=True, **kw):
         peer = lambda slot, own: {"slot": slot, "desync": 0, "watchdog": 0, "own_view": own,
-                                  "other_views": 0, "frame_times": {"max_ms": 50.0, "gpu_nodes_max": 900}}
+                                  "other_views": 0, "frame_times": {"frames": 2000, "max_ms": 50.0, "gpu_nodes_max": 900}}
         r = {"own_view": own_view, "compared": 1200, "last_common_tick": 9000, "newest_tick": 9100,
              "loaded_at": 1400,
              "digest_mismatches": [],
@@ -563,6 +563,8 @@ class SoakVerdicts(unittest.TestCase):
         self.assertEqual(first["max_ms"], 1516.7)
         self.assertEqual(first["long"], [[3001, 1517]])
         self.assertEqual(frames.problems(first, "x"), ["x: a frame of 1.5 s"])
+        self.assertEqual(frames.problems({"frames": 0, "max_ms": 0.0}, "y"),
+                         ["y: no frame times (the frame ring gave nothing)"])
         ring.stamps += [(5001, ring.stamps[-1][1] + 16_667)]
         self.assertEqual(ft.take()["frames"], 1)             # only what came since
         self.assertEqual(frames.percentile([], 99), 0.0)

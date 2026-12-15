@@ -8,6 +8,10 @@ for the soaks (tests/soak_level_tour.py, tests/soak_netplay.py).
   shows as that many and freezes one frame for seconds (found by the Metal
   Slug X project; NOTES.md "Frame-time check").
 
+Every frame gap counts: no gap is taken for a pause (a "pause" class hid a
+5 s freeze in the Pink Panther project's play logger). A run with no frame
+data fails too.
+
 A frame of a second or more matters for netplay: a match ends when a peer
 hears nothing for PSX_NET_LIVENESS_MS (1.5 s by default, 5 s in the start
 files), and with three or more peers a 1 s stall of one peer already ended
@@ -51,6 +55,8 @@ def problems(ft: dict | None, where: str) -> list[str]:
     if not ft:
         return []
     out = []
+    if not ft.get("frames"):
+        out.append(f"{where}: no frame times (the frame ring gave nothing)")
     if ft.get("max_ms", 0) >= STALL_MS:
         out.append(f"{where}: a frame of {ft['max_ms'] / 1000:.1f} s")
     if ft.get("gpu_nodes_max", 0) >= RING_NODES:
