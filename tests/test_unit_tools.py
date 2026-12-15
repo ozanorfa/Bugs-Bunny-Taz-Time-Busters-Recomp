@@ -543,9 +543,11 @@ class SoakVerdicts(unittest.TestCase):
             def __init__(self, stamps):
                 self.stamps = stamps            # [(frame, wall us)]
 
+            nodes = 1234
+
             def send(self, obj):
                 if obj["cmd"] == "dma_state":
-                    return {"ok": True, "gpu_ot": {"nodes_max": 1234}}
+                    return {"ok": True, "gpu_ot": {"nodes_max": self.nodes}}
                 lo, n = obj["from"], obj["n"]
                 rows = self.stamps[lo:lo + n]
                 return {"ok": True, "total": len(self.stamps), "from": lo, "stride": 6,
@@ -567,6 +569,15 @@ class SoakVerdicts(unittest.TestCase):
                          ["y: no frame times (the frame ring gave nothing)"])
         ring.stamps += [(5001, ring.stamps[-1][1] + 16_667)]
         self.assertEqual(ft.take()["frames"], 1)             # only what came since
+        # the GPU list maximum is process-wide: a ring is blamed where it rose
+        ring.nodes = 0x40000
+        ring.stamps += [(5002, ring.stamps[-1][1] + 16_667)]
+        self.assertEqual(frames.problems(ft.take(), "level 20"),
+                         ["level 20: a GPU list of 262144 nodes (loops onto itself)"])
+        ring.stamps += [(5003, ring.stamps[-1][1] + 16_667)]
+        later = ft.take()
+        self.assertEqual((later["gpu_nodes_max"], later["gpu_nodes_rose"]), (0x40000, False))
+        self.assertEqual(frames.problems(later, "level 21"), [])
         self.assertEqual(frames.percentile([], 99), 0.0)
         self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 50), 2.0)
         self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 99), 4.0)
