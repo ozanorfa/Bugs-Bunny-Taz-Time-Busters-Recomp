@@ -6,8 +6,13 @@ Daffy, Two views, Quick start), random play on every seat.
 Not part of run_tests.py (it runs ~10 minutes of play). Each peer's own pad
 drives its own seat. Checked every minute: every peer still answers, no
 desync is reported, no own-view draw hit the watchdog, each peer draws only
-its own seat's view; at the end the machine digests of all three agree
-over the whole match. Results: build-tests/out/soak_net/report.json.
+its own seat's view and drew it during that minute, no frame took a second
+or more and no GPU list looped (tests/bbt/frames.py); at the end the machine
+digests of all three agree over the whole match, and the peers logged
+digests well after the level load (a comparison of no ticks fails) and up
+to near the newest digest any peer logged (a peer that stopped logging
+fails; the Fighting Force session's rule, 256 ticks).
+Results: build-tests/out/soak_net/report.json.
 
 Link: --lag MS (one-way delay added on every peer, the framework's link
 simulator RNET_SIM_LATENCY_MS; both peers add theirs, so the round trip
@@ -32,7 +37,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bbt import config  # noqa: E402
+from bbt import config, frames  # noqa: E402
 from bbt.client import pad  # noqa: E402
 from bbt.game import LEVEL_GRANNY, Player, three_player_toml  # noqa: E402
 from bbt.net import NetMatch, section_table  # noqa: E402
@@ -42,6 +47,7 @@ SMALL_GL = {"PSX_GL_MAX_DIM": "2048", "PSX_GL_HIRES_WINDOW": "0", "SDL_AUDIODRIV
 A3 = "bbt.third-character.p3-actor."
 V = "bbt.own-view.two-views."
 BUTTONS = ["up", "down", "left", "right", "cross", "square", "circle", "triangle"]
+COMPARE_TAIL = 256      # ticks the last common digest may lag the newest one (peers quit apart)
 
 
 class _Run:
@@ -60,6 +66,41 @@ def keep_awake():
 def rollbacks(log: Path) -> int:
     text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
     return sum(1 for line in text.splitlines() if "rb begin epoch=" in line or "rb follow epoch=" in line)
+
+
+def match_problems(report: dict) -> list[str]:
+    """Everything in a soak report that fails the soak (see the docstring)."""
+    out = []
+    if not report.get("compared") or report.get("last_common_tick", 0) <= report.get("loaded_at", 0) + 100:
+        out.append(f"{report.get('compared', 0)} ticks compared, the last at "
+                   f"{report.get('last_common_tick', 0)}: no digests after the level load "
+                   f"(~{report.get('loaded_at', 0)})")
+    gap = report.get("newest_tick", 0) - report.get("last_common_tick", 0)
+    if gap > COMPARE_TAIL:
+        out.append(f"the comparison stops {gap} ticks before the newest digest a peer logged "
+                   f"({report.get('newest_tick')}): a peer stopped logging")
+    if report.get("digest_mismatches"):
+        out.append(f"digests differ at ticks {report['digest_mismatches'][:5]}")
+    # with the own view on, every peer draws its own seat's view every minute
+    # (the soak stays in Granwich, where no hero is out; a peer whose hero
+    # is out would watch a teammate's view instead)
+    own_view = report.get("own_view", True)
+    last_own: dict[int, int] = {}
+    for row in report.get("checks", []):
+        for pr in row["peers"]:
+            where = f"minute {row['minute']}, peer {pr['slot']}"
+            if pr.get("desync"):
+                out.append(f"{where}: desync {pr['desync']}")
+            if pr.get("watchdog"):
+                out.append(f"{where}: own-view watchdog {pr['watchdog']}")
+            if own_view:
+                if pr.get("other_views"):
+                    out.append(f"{where}: drew another seat's view {pr['other_views']} times")
+                if pr.get("own_view", 0) <= last_own.get(pr["slot"], 0):
+                    out.append(f"{where}: its own view was not drawn")
+                last_own[pr["slot"]] = pr.get("own_view", 0)
+            out += frames.problems(pr.get("frame_times"), where)
+    return out
 
 
 def main(argv: list[str]) -> int:
@@ -105,6 +146,8 @@ def main(argv: list[str]) -> int:
         c.press(pad("cross"))
         assert c.wait_until(lambda: p.level() == LEVEL_GRANNY and p.players_ready(), 6000, 2), "no Granwich"
         loaded_at = c.frame()
+        fts = {pe.slot: frames.FrameTimes(pe.client) for pe in m.peers}
+        report["boot_frame_times"] = {pe.slot: fts[pe.slot].take() for pe in m.peers}
         assert c.wait_until(lambda: all(pe.client.counters().get(A3 + "spawned") for pe in m.peers), 900, 5)
         for _ in range(8):
             c.press(pad("cross")); c.wait_frames(150)
@@ -126,22 +169,29 @@ def main(argv: list[str]) -> int:
                     "other_views": sum(k.get(f"local_view_{v}", 0) for v in range(3) if v != pe.slot),
                     "watchdog": pe.client.send({"cmd": "render_pass_stats"}).get("watchdog"),
                     "lives": pe.client.u8(0x800100A0),
+                    "frame_times": fts[pe.slot].take(),
                 })
             report["checks"].append(row)
             print(json.dumps(row), flush=True)
             (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     compared, bad = m.compare_digests()
+    last_common = m.last_common_digest()
     report.update(compared=compared, digest_mismatches=bad[:20], loaded_at=loaded_at,
+                  last_common_tick=last_common, newest_tick=m.newest_digest(),
                   rollbacks=[rollbacks(pe.log_path) for pe in m.peers],
                   differing=section_table([pe.log_path for pe in m.peers], bad))
     if awake:
         awake.terminate()
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-    problems = [pr for row in report["checks"] for pr in row["peers"]
-                if pr["desync"] or pr["watchdog"] or (pr["other_views"] and not a.no_own_view)]
-    print(f"\n{compared} ticks compared, {len(bad)} differ; {len(problems)} peer problems; "
-          f"rollbacks per peer {report['rollbacks']}; differing {report['differing']}", flush=True)
-    return 1 if bad or problems else 0
+    problems = [line for slot, ft in report["boot_frame_times"].items()
+                for line in frames.problems(ft, f"boot, peer {slot}")] + match_problems(report)
+    worst = max((pr["frame_times"]["max_ms"] for row in report["checks"] for pr in row["peers"]), default=0)
+    print(f"\n{compared} ticks compared up to {last_common}, {len(bad)} differ; "
+          f"longest frame {worst / 1000:.2f} s; rollbacks per peer {report['rollbacks']}; "
+          f"differing {report['differing']}; {len(problems)} problems", flush=True)
+    for line in problems:
+        print("  " + line, flush=True)
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

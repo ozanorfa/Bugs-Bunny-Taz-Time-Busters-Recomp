@@ -4,6 +4,7 @@ against the C code through data the C unit tests build), the ISO 9660
 reader, disc lookup, and the game-run helpers. No disc needed."""
 from __future__ import annotations
 
+import os
 import struct
 import subprocess
 import sys
@@ -462,6 +463,158 @@ class ThreePlayerConfig(unittest.TestCase):
         b = [l for l in out.splitlines() if not l.startswith("#")]
         extra = [l for l in b if l not in a]
         self.assertEqual(sorted(extra), ["multitap_analog = false", "multitap_port = 2", "players = 3"])
+
+
+
+class SoakVerdicts(unittest.TestCase):
+    """The long soaks fail on everything they record as wrong, so a game that
+    stopped answering, a comparison of no ticks, a view never drawn or a
+    frame of seconds is not a pass (found by an outside review 2026-12-15)."""
+
+    @staticmethod
+    def played(level, **kw):
+        r = {"level": level, "result": "played", "spawned": 1, "errors": {}, "textures_changed": [],
+             "frame_times": {"frames": 2000, "max_ms": 40.0, "gpu_nodes_max": 1300}}
+        r.update(kw)
+        return r
+
+    def test_level_tour(self):
+        import soak_level_tour as tour
+        ok = [self.played(4), {"level": 9, "result": "did not load", "now": 4}, self.played(10)]
+        self.assertEqual(tour.tour_problems(ok), [])
+        for bad, what in [
+            ({"level": 56, "result": "no answer: frame counter stuck at 4576"}, "no answer"),
+            ({"level": 20, "result": "boot failed"}, "boot failed"),
+            (self.played(30, spawned=0), "no third character"),
+            (self.played(31, errors={"daffy_failed": 1}), "errors"),
+            (self.played(32, textures_changed=["block 0 at (0,256)"]), "textures"),
+            (self.played(33, frame_times={"frames": 2000, "max_ms": 5200.0, "gpu_nodes_max": 1300}), "5.2 s"),
+            (self.played(34, frame_times={"frames": 2000, "max_ms": 90.0, "gpu_nodes_max": 0x40000}), "loops"),
+            (self.played(35, boot_frame_times={"frames": 2000, "max_ms": 1500.0}), "(boot)"),
+        ]:
+            with self.subTest(what):
+                found = tour.tour_problems(ok + [bad])
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(what, found[0])
+        self.assertEqual(tour.tour_problems([{"level": 9, "result": "did not load"}]),
+                         ["no level was played"])
+
+    @staticmethod
+    def match(own_view=True, **kw):
+        peer = lambda slot, own: {"slot": slot, "desync": 0, "watchdog": 0, "own_view": own,
+                                  "other_views": 0, "frame_times": {"frames": 2000, "max_ms": 50.0, "gpu_nodes_max": 900}}
+        r = {"own_view": own_view, "compared": 1200, "last_common_tick": 9000, "newest_tick": 9100,
+             "loaded_at": 1400,
+             "digest_mismatches": [],
+             "checks": [{"minute": m, "peers": [peer(s, 100 * m if own_view else 0) for s in range(3)]}
+                        for m in (1, 2)]}
+        r.update(kw)
+        return r
+
+    def test_netplay_soak(self):
+        import soak_netplay as soak
+        self.assertEqual(soak.match_problems(self.match()), [])
+        self.assertEqual(soak.match_problems(self.match(own_view=False)), [])
+        for report, what in [
+            (self.match(compared=0, last_common_tick=0, newest_tick=0), "no digests after the level load"),
+            (self.match(last_common_tick=1450, newest_tick=1460), "no digests after the level load"),
+            (self.match(digest_mismatches=[3000]), "digests differ"),
+            (self.match(last_common_tick=5152, newest_tick=6688), "a peer stopped logging"),
+        ]:
+            with self.subTest(what):
+                found = soak.match_problems(report)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn(what, found[0])
+        stale = self.match()
+        stale["checks"][1]["peers"][2]["own_view"] = 100        # not drawn in minute 2
+        self.assertEqual(soak.match_problems(stale), ["minute 2, peer 2: its own view was not drawn"])
+        other = self.match()
+        other["checks"][0]["peers"][1]["other_views"] = 7
+        self.assertEqual(len(soak.match_problems(other)), 1)
+        slow = self.match()
+        slow["checks"][1]["peers"][0]["frame_times"]["max_ms"] = 2500.0
+        self.assertEqual(soak.match_problems(slow), ["minute 2, peer 0: a frame of 2.5 s"])
+
+    def test_frame_times(self):
+        from bbt import frames
+
+        class Ring:
+            """frame_wall_ring as the debug server answers (stride 6)"""
+            def __init__(self, stamps):
+                self.stamps = stamps            # [(frame, wall us)]
+
+            nodes = 1234
+
+            def send(self, obj):
+                if obj["cmd"] == "dma_state":
+                    return {"ok": True, "gpu_ot": {"nodes_max": self.nodes}}
+                lo, n = obj["from"], obj["n"]
+                rows = self.stamps[lo:lo + n]
+                return {"ok": True, "total": len(self.stamps), "from": lo, "stride": 6,
+                        "f": [x for fr, t in rows for x in (fr, t, 0, 0, 0, 0)]}
+
+        stamps = [(f, f * 16_667) for f in range(1, 5001)]
+        stamps[3000] = (3001, stamps[3000][1] + 1_500_000)        # one frame 1.5 s late
+        stamps[3001:] = [(fr, t + 1_500_000) for fr, t in stamps[3001:]]
+        ring = Ring(stamps)
+        ft = frames.FrameTimes(ring)
+        first = ft.take()
+        self.assertEqual(first["frames"], 4999)
+        self.assertEqual(first["gpu_nodes_max"], 1234)
+        self.assertAlmostEqual(first["p50_ms"], 16.7, places=1)
+        self.assertEqual(first["max_ms"], 1516.7)
+        self.assertEqual(first["long"], [[3001, 1517]])
+        self.assertEqual(frames.problems(first, "x"), ["x: a frame of 1.5 s"])
+        self.assertEqual(frames.problems({"frames": 0, "max_ms": 0.0}, "y"),
+                         ["y: no frame times (the frame ring gave nothing)"])
+        ring.stamps += [(5001, ring.stamps[-1][1] + 16_667)]
+        self.assertEqual(ft.take()["frames"], 1)             # only what came since
+        # the GPU list maximum is process-wide: a ring is blamed where it rose
+        ring.nodes = 0x40000
+        ring.stamps += [(5002, ring.stamps[-1][1] + 16_667)]
+        self.assertEqual(frames.problems(ft.take(), "level 20"),
+                         ["level 20: a GPU list of 262144 nodes (loops onto itself)"])
+        ring.stamps += [(5003, ring.stamps[-1][1] + 16_667)]
+        later = ft.take()
+        self.assertEqual((later["gpu_nodes_max"], later["gpu_nodes_rose"]), (0x40000, False))
+        self.assertEqual(frames.problems(later, "level 21"), [])
+        # a skipped stamp: the interval is not one long frame, but a stall
+        # inside it still fails (HOST_WALL_TIME_RINGS.md; FF's catch)
+        skip = [(f, f * 16_667) for f in range(1, 101)]
+        skip[50:] = [(fr, t + 1_500_000) for fr, t in skip[50:]]    # frame 51 took 1.5 s more
+        del skip[50]                                                  # and its stamp was dropped
+        ft2 = frames.FrameTimes(Ring(skip))
+        got = ft2.take()
+        self.assertEqual((got["skipped_stamps"], got["gaps"][0][:2]), (1, [52, 2]))
+        self.assertLess(got["max_ms"], 1000)                          # averaged, as the doc asks
+        self.assertEqual(frames.problems(got, "z"),
+                         ["z: 1.5 s over 2 frames at frame 52 (a skipped stamp; likely a stall)"])
+        # many skipped stamps at normal speed pass; a step back is skipped
+        calm = [(f, f * 16_667) for f in range(1, 50)] + [(3000, 3000 * 16_667), (3001, 3001 * 16_667),
+                                                         (10, 3002 * 16_667), (11, 3003 * 16_667)]
+        got = frames.FrameTimes(Ring(calm)).take()
+        self.assertEqual((got["skipped_stamps"], frames.problems(got, "c")), (2950, []))
+        # frames the ring overwrote before they were read fail the run
+        self.assertEqual(frames.problems({"frames": 100, "lost_frames": 7}, "w"),
+                         ["w: 7 frames overwritten in the ring before they were read"])
+        self.assertEqual(frames.percentile([], 99), 0.0)
+        self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 50), 2.0)
+        self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 99), 4.0)
+
+    @unittest.skipIf(os.name == "nt", "shell scripts stand in for the test binary")
+    def test_c_unit_crash_is_not_no_match(self):
+        import run_tests
+        with tempfile.TemporaryDirectory() as d:
+            def fake(name, body):
+                p = Path(d) / name
+                p.write_text("#!/bin/sh\n" + body + "\n")
+                p.chmod(0o755)
+                return p
+            no_match = fake("no_match", "echo; echo 'no test matches' >&2; exit 1")
+            crash = fake("crash", "kill -SEGV $$")
+            self.assertEqual(run_tests.run_c_unit(no_match, "nothing"), (0, 0))
+            self.assertEqual(run_tests.run_c_unit(crash, "bouze"), (0, 1))
+            self.assertEqual(run_tests.run_c_unit(crash, None), (0, 1))
 
 
 if __name__ == "__main__":

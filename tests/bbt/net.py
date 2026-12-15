@@ -271,3 +271,13 @@ class NetMatch:
         common = sorted(set.intersection(*(set(d) for d in logs))) if logs else []
         bad = [t for t in common if len({d[t] for d in logs}) > 1]
         return len(common), bad
+
+    def last_common_digest(self) -> int:
+        """The newest tick every peer logged a digest for (0: none). A
+        comparison proves nothing unless this is well after the level load."""
+        logs = [set(p.digests()) for p in self.peers]
+        return max(set.intersection(*logs), default=0) if logs else 0
+
+    def newest_digest(self) -> int:
+        """The newest tick any peer logged a digest for (0: none)."""
+        return max((max(p.digests(), default=0) for p in self.peers), default=0)

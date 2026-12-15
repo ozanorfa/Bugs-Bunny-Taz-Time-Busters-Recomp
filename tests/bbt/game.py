@@ -197,7 +197,7 @@ def game_toml_copy(src: Path, dst: Path) -> Path:
 
 class GameRun:
     def __init__(self, build: Path, name: str, features: dict[str, bool] | None = None,
-                 toml: Path | None = None):
+                 toml: Path | None = None, window: bool = False, env: dict[str, str] | None = None):
         self.build = Path(build)
         self.name = name
         self.features = features or {}
@@ -206,6 +206,10 @@ class GameRun:
         self.proc: subprocess.Popen | None = None
         self.client: DebugClient | None = None
         self._log = None
+        # window: a hidden OpenGL window instead of headless (the players'
+        # renderer, real frame pacing); env: extra environment for the game
+        self.window = window
+        self.env = env or {}
 
     def shot(self, tag: str) -> Path:
         p = self.dir / f"{tag}.png"
@@ -245,8 +249,9 @@ class GameRun:
 
         port = free_port()
         self._log = open(self.dir / "game.log", "w", encoding="utf-8")
-        env = dict(os.environ, PSX_DEBUG_SERVER="1")
-        cmd = [str(exe), "--game", str(self.toml), "--disc", str(cue), "--headless",
+        env = dict(os.environ, PSX_DEBUG_SERVER="1", **self.env)
+        display = ["--hidden-window", "--renderer", "opengl"] if self.window else ["--headless"]
+        cmd = [str(exe), "--game", str(self.toml), "--disc", str(cue), *display,
                "--debug-port", str(port), "--memcard-dir", str(cards.resolve())]
         self._log.write("$ " + " ".join(cmd) + "\n")
         self._log.flush()
