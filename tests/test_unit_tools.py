@@ -589,6 +589,14 @@ class SoakVerdicts(unittest.TestCase):
         self.assertLess(got["max_ms"], 1000)                          # averaged, as the doc asks
         self.assertEqual(frames.problems(got, "z"),
                          ["z: 1.5 s over 2 frames at frame 52 (a skipped stamp; likely a stall)"])
+        # many skipped stamps at normal speed pass; a step back is skipped
+        calm = [(f, f * 16_667) for f in range(1, 50)] + [(3000, 3000 * 16_667), (3001, 3001 * 16_667),
+                                                         (10, 3002 * 16_667), (11, 3003 * 16_667)]
+        got = frames.FrameTimes(Ring(calm)).take()
+        self.assertEqual((got["skipped_stamps"], frames.problems(got, "c")), (2950, []))
+        # frames the ring overwrote before they were read fail the run
+        self.assertEqual(frames.problems({"frames": 100, "lost_frames": 7}, "w"),
+                         ["w: 7 frames overwritten in the ring before they were read"])
         self.assertEqual(frames.percentile([], 99), 0.0)
         self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 50), 2.0)
         self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 99), 4.0)

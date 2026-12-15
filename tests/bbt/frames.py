@@ -14,10 +14,12 @@ for the soaks (tests/soak_level_tour.py, tests/soak_netplay.py).
 The ring may drop a contended stamp (HOST_WALL_TIME_RINGS.md: "do not
 report that interval as one long frame"). An interval over k frame numbers
 counts as one frame of its average for the statistics, and is listed in
-`gaps`; it fails the stall check when what is left after k-1 typical frames
-(p50) is a second or more, so a skipped stamp cannot hide a stall (the
-Fighting Force session's catch). An interval of more than MAX_BRIDGE frames,
-or frames lost to the ring wrapping, are not bridged but counted.
+`gaps`. The average alone would let a 1-2 s stall behind one skipped stamp
+pass, so a short interval (k <= ESTIMATE_K) also fails when what is left
+after k-1 typical frames (p50) is a second or more (the Fighting Force
+session's catch). A step back in frame numbers is skipped. Frames that the
+ring overwrote before they were read fail the run (the Metal Slug X
+session's rule): that is time nobody measured.
 
 Every frame gap counts: no gap is taken for a pause (a "pause" class hid a
 5 s freeze in the Pink Panther project's play logger). A run with no frame
@@ -35,7 +37,7 @@ import math
 RING_NODES = 0x40000      # the list walk's limit: a list this long loops
 LONG_MS = 100             # frames listed by number in a report
 STALL_MS = 1000           # a frame this long fails a soak
-MAX_BRIDGE = 64           # longest run of skipped stamps bridged as one interval
+ESTIMATE_K = 16           # longest interval whose slowest frame is estimated
 
 
 def percentile(sorted_ms: list[float], q: float) -> float:
@@ -81,8 +83,10 @@ def problems(ft: dict | None, where: str) -> list[str]:
         out.append(f"{where}: no frame times (the frame ring gave nothing)")
     if ft.get("max_ms", 0) >= STALL_MS:
         out.append(f"{where}: a frame of {ft['max_ms'] / 1000:.1f} s")
+    if ft.get("lost_frames"):
+        out.append(f"{where}: {ft['lost_frames']} frames overwritten in the ring before they were read")
     for frame, k, ms in ft.get("gaps", []):
-        if ms - (k - 1) * ft.get("p50_ms", 0) >= STALL_MS and ms / k < STALL_MS:
+        if k <= ESTIMATE_K and ms - (k - 1) * ft.get("p50_ms", 0) >= STALL_MS and ms / k < STALL_MS:
             out.append(f"{where}: {ms / 1000:.1f} s over {k} frames at frame {frame} "
                        f"(a skipped stamp; likely a stall)")
     if ft.get("gpu_nodes_max", 0) >= RING_NODES and ft.get("gpu_nodes_rose", True):
@@ -116,11 +120,10 @@ class FrameTimes:
                     ms = (wall_us - self.prev[1]) / 1000.0
                     if k == 1:
                         deltas.append((frame, ms))
-                    elif 1 < k <= MAX_BRIDGE:
+                    elif k > 1:                         # k - 1 stamps skipped
                         deltas.append((frame, ms / k))
                         gaps.append((frame, k, ms))
-                    elif k > MAX_BRIDGE:
-                        lost += k - 1
+                    # k <= 0: a step back (a state load, a restart): skipped
                 self.prev = (frame, wall_us)
             if len(rows) < 4000:
                 self.next = r["total"]      # read up to the newest frame
