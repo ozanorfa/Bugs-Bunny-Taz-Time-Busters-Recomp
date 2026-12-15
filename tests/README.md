@@ -192,12 +192,20 @@ Long soaks, run by hand (not by `run_tests.py`):
 
 - `python3 tests/soak_level_tour.py [first last]` — every level id with
   Daffy, three views and Quick start: level jump, ~20 s of random play on
-  three seats, spawn / error counters / speed per level, a screenshot;
-  restarts the game when a level does not load or 2-player mode is lost.
+  three seats, spawn / error counters / speed per level, frame times
+  (p50 / p95 / p99 / max, `tests/bbt/frames.py`) and the largest GPU list,
+  a screenshot; restarts the game when a level does not load or 2-player
+  mode is lost. It fails on a game that did not boot or stopped answering,
+  a played level without the third character, error counters, overwritten
+  textures, a frame of 1 s or more, or a GPU list that loops; an id that
+  does not load is no failure. `--window` runs a hidden OpenGL window with
+  the players' renderer settings instead of headless, for real frame times.
   Report: `build-tests/out/soak_tour/report.json`. ~1 hour for 4-70.
 - `python3 tests/soak_netplay.py [minutes]` — three netplay peers with
   their own views, random play on every peer's own pad; checks every minute
-  (desync, watchdog, own view only) and the digests at the end
+  (desync, watchdog, each peer drew its own view and only that, no frame of
+  1 s or more, no looping GPU list) and the digests at the end (it fails
+  when the peers logged no digests well after the level load)
   (rollback-aware: a digest from a tick that was later replayed is not
   compared). `--lag MS --jitter MS --loss PCT` run it over the framework's
   link simulator (`RNET_SIM_*`), so rollbacks really happen; the report

@@ -57,7 +57,7 @@ def run_c_unit(exe: Path, pattern: str | None) -> tuple[int, int]:
     sys.stderr.write(r.stderr)
     lines = r.stdout.splitlines()
     ran = sum(1 for line in lines if line.startswith(("ok ", "FAIL ")))
-    if r.returncode != 0 and ran == 0 and pattern:
+    if r.returncode == 1 and ran == 0 and pattern and "no test matches" in r.stderr:
         return 0, 0                                     # no test matches the pattern
     return ran, (0 if r.returncode == 0 else max(1, sum(1 for line in lines if line.startswith("FAIL"))))
 
