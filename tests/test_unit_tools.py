@@ -578,6 +578,17 @@ class SoakVerdicts(unittest.TestCase):
         later = ft.take()
         self.assertEqual((later["gpu_nodes_max"], later["gpu_nodes_rose"]), (0x40000, False))
         self.assertEqual(frames.problems(later, "level 21"), [])
+        # a skipped stamp: the interval is not one long frame, but a stall
+        # inside it still fails (HOST_WALL_TIME_RINGS.md; FF's catch)
+        skip = [(f, f * 16_667) for f in range(1, 101)]
+        skip[50:] = [(fr, t + 1_500_000) for fr, t in skip[50:]]    # frame 51 took 1.5 s more
+        del skip[50]                                                  # and its stamp was dropped
+        ft2 = frames.FrameTimes(Ring(skip))
+        got = ft2.take()
+        self.assertEqual((got["skipped_stamps"], got["gaps"][0][:2]), (1, [52, 2]))
+        self.assertLess(got["max_ms"], 1000)                          # averaged, as the doc asks
+        self.assertEqual(frames.problems(got, "z"),
+                         ["z: 1.5 s over 2 frames at frame 52 (a skipped stamp; likely a stall)"])
         self.assertEqual(frames.percentile([], 99), 0.0)
         self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 50), 2.0)
         self.assertEqual(frames.percentile([1.0, 2.0, 3.0, 4.0], 99), 4.0)

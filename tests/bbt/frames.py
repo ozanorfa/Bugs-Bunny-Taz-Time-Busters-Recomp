@@ -11,6 +11,14 @@ for the soaks (tests/soak_level_tour.py, tests/soak_netplay.py).
   only on the window in which the maximum rose (the Metal Slug X session's
   catch: otherwise every later level would be named too).
 
+The ring may drop a contended stamp (HOST_WALL_TIME_RINGS.md: "do not
+report that interval as one long frame"). An interval over k frame numbers
+counts as one frame of its average for the statistics, and is listed in
+`gaps`; it fails the stall check when what is left after k-1 typical frames
+(p50) is a second or more, so a skipped stamp cannot hide a stall (the
+Fighting Force session's catch). An interval of more than MAX_BRIDGE frames,
+or frames lost to the ring wrapping, are not bridged but counted.
+
 Every frame gap counts: no gap is taken for a pause (a "pause" class hid a
 5 s freeze in the Pink Panther project's play logger). A run with no frame
 data fails too.
@@ -27,6 +35,7 @@ import math
 RING_NODES = 0x40000      # the list walk's limit: a list this long loops
 LONG_MS = 100             # frames listed by number in a report
 STALL_MS = 1000           # a frame this long fails a soak
+MAX_BRIDGE = 64           # longest run of skipped stamps bridged as one interval
 
 
 def percentile(sorted_ms: list[float], q: float) -> float:
@@ -38,11 +47,14 @@ def percentile(sorted_ms: list[float], q: float) -> float:
 
 
 def summarize(deltas: list[tuple[int, float]], nodes_max: int | None = None,
-              nodes_rose: bool = True) -> dict:
+              nodes_rose: bool = True, gaps: list[tuple[int, int, float]] | None = None,
+              lost: int = 0) -> dict:
     """[(frame, ms since the previous frame)] -> the report's frame-time entry.
     nodes_max: the process's largest GPU list so far; nodes_rose: whether
-    that maximum rose during this window."""
+    that maximum rose during this window; gaps: [(frame, k, ms)] intervals
+    over k > 1 frame numbers (skipped stamps); lost: frames not seen."""
     ms = sorted(d for _, d in deltas)
+    gaps = gaps or []
     out = {
         "frames": len(ms),
         "p50_ms": round(percentile(ms, 50), 1),
@@ -50,6 +62,9 @@ def summarize(deltas: list[tuple[int, float]], nodes_max: int | None = None,
         "p99_ms": round(percentile(ms, 99), 1),
         "max_ms": round(ms[-1], 1) if ms else 0.0,
         "long": [[f, round(d)] for f, d in deltas if d >= LONG_MS][:20],
+        "skipped_stamps": sum(k - 1 for _, k, _ in gaps),
+        "gaps": [[f, k, round(d)] for f, k, d in gaps][:20],
+        "lost_frames": lost,
     }
     if nodes_max is not None:
         out["gpu_nodes_max"] = nodes_max
@@ -66,6 +81,10 @@ def problems(ft: dict | None, where: str) -> list[str]:
         out.append(f"{where}: no frame times (the frame ring gave nothing)")
     if ft.get("max_ms", 0) >= STALL_MS:
         out.append(f"{where}: a frame of {ft['max_ms'] / 1000:.1f} s")
+    for frame, k, ms in ft.get("gaps", []):
+        if ms - (k - 1) * ft.get("p50_ms", 0) >= STALL_MS and ms / k < STALL_MS:
+            out.append(f"{where}: {ms / 1000:.1f} s over {k} frames at frame {frame} "
+                       f"(a skipped stamp; likely a stall)")
     if ft.get("gpu_nodes_max", 0) >= RING_NODES and ft.get("gpu_nodes_rose", True):
         out.append(f"{where}: a GPU list of {ft['gpu_nodes_max']} nodes (loops onto itself)")
     return out
@@ -82,13 +101,26 @@ class FrameTimes:
 
     def take(self) -> dict:
         deltas: list[tuple[int, float]] = []
+        gaps: list[tuple[int, int, float]] = []
+        lost = 0
         while True:
             r = self.client.send({"cmd": "frame_wall_ring", "from": self.next, "n": 4000})
+            if r["from"] > self.next and self.next:    # the ring wrapped past us
+                lost += r["from"] - self.next
+                self.prev = None
             f, stride = r["f"], r["stride"]
             rows = [(f[i], f[i + 1]) for i in range(0, len(f), stride)]
             for frame, wall_us in rows:
-                if self.prev and frame == self.prev[0] + 1:
-                    deltas.append((frame, (wall_us - self.prev[1]) / 1000.0))
+                if self.prev:
+                    k = frame - self.prev[0]
+                    ms = (wall_us - self.prev[1]) / 1000.0
+                    if k == 1:
+                        deltas.append((frame, ms))
+                    elif 1 < k <= MAX_BRIDGE:
+                        deltas.append((frame, ms / k))
+                        gaps.append((frame, k, ms))
+                    elif k > MAX_BRIDGE:
+                        lost += k - 1
                 self.prev = (frame, wall_us)
             if len(rows) < 4000:
                 self.next = r["total"]      # read up to the newest frame
@@ -99,4 +131,4 @@ class FrameTimes:
         rose = nodes is not None and nodes > self.nodes_before
         if nodes is not None:
             self.nodes_before = max(self.nodes_before, nodes)
-        return summarize(deltas, nodes, rose)
+        return summarize(deltas, nodes, rose, gaps, lost)
