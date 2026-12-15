@@ -503,7 +503,8 @@ class SoakVerdicts(unittest.TestCase):
     def match(own_view=True, **kw):
         peer = lambda slot, own: {"slot": slot, "desync": 0, "watchdog": 0, "own_view": own,
                                   "other_views": 0, "frame_times": {"max_ms": 50.0, "gpu_nodes_max": 900}}
-        r = {"own_view": own_view, "compared": 1200, "last_common_tick": 9000, "loaded_at": 1400,
+        r = {"own_view": own_view, "compared": 1200, "last_common_tick": 9000, "newest_tick": 9100,
+             "loaded_at": 1400,
              "digest_mismatches": [],
              "checks": [{"minute": m, "peers": [peer(s, 100 * m if own_view else 0) for s in range(3)]}
                         for m in (1, 2)]}
@@ -515,9 +516,10 @@ class SoakVerdicts(unittest.TestCase):
         self.assertEqual(soak.match_problems(self.match()), [])
         self.assertEqual(soak.match_problems(self.match(own_view=False)), [])
         for report, what in [
-            (self.match(compared=0, last_common_tick=0), "no digests after the level load"),
-            (self.match(last_common_tick=1450), "no digests after the level load"),
+            (self.match(compared=0, last_common_tick=0, newest_tick=0), "no digests after the level load"),
+            (self.match(last_common_tick=1450, newest_tick=1460), "no digests after the level load"),
             (self.match(digest_mismatches=[3000]), "digests differ"),
+            (self.match(last_common_tick=5152, newest_tick=6688), "a peer stopped logging"),
         ]:
             with self.subTest(what):
                 found = soak.match_problems(report)

@@ -9,7 +9,9 @@ desync is reported, no own-view draw hit the watchdog, each peer draws only
 its own seat's view and drew it during that minute, no frame took a second
 or more and no GPU list looped (tests/bbt/frames.py); at the end the machine
 digests of all three agree over the whole match, and the peers logged
-digests well after the level load (a comparison of no ticks fails).
+digests well after the level load (a comparison of no ticks fails) and up
+to near the newest digest any peer logged (a peer that stopped logging
+fails; the Fighting Force session's rule, 256 ticks).
 Results: build-tests/out/soak_net/report.json.
 
 Link: --lag MS (one-way delay added on every peer, the framework's link
@@ -45,6 +47,7 @@ SMALL_GL = {"PSX_GL_MAX_DIM": "2048", "PSX_GL_HIRES_WINDOW": "0", "SDL_AUDIODRIV
 A3 = "bbt.third-character.p3-actor."
 V = "bbt.own-view.two-views."
 BUTTONS = ["up", "down", "left", "right", "cross", "square", "circle", "triangle"]
+COMPARE_TAIL = 256      # ticks the last common digest may lag the newest one (peers quit apart)
 
 
 class _Run:
@@ -72,6 +75,10 @@ def match_problems(report: dict) -> list[str]:
         out.append(f"{report.get('compared', 0)} ticks compared, the last at "
                    f"{report.get('last_common_tick', 0)}: no digests after the level load "
                    f"(~{report.get('loaded_at', 0)})")
+    gap = report.get("newest_tick", 0) - report.get("last_common_tick", 0)
+    if gap > COMPARE_TAIL:
+        out.append(f"the comparison stops {gap} ticks before the newest digest a peer logged "
+                   f"({report.get('newest_tick')}): a peer stopped logging")
     if report.get("digest_mismatches"):
         out.append(f"digests differ at ticks {report['digest_mismatches'][:5]}")
     # with the own view on, every peer draws its own seat's view every minute
@@ -170,7 +177,7 @@ def main(argv: list[str]) -> int:
     compared, bad = m.compare_digests()
     last_common = m.last_common_digest()
     report.update(compared=compared, digest_mismatches=bad[:20], loaded_at=loaded_at,
-                  last_common_tick=last_common,
+                  last_common_tick=last_common, newest_tick=m.newest_digest(),
                   rollbacks=[rollbacks(pe.log_path) for pe in m.peers],
                   differing=section_table([pe.log_path for pe in m.peers], bad))
     if awake:

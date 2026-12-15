@@ -277,3 +277,7 @@ class NetMatch:
         comparison proves nothing unless this is well after the level load."""
         logs = [set(p.digests()) for p in self.peers]
         return max(set.intersection(*logs), default=0) if logs else 0
+
+    def newest_digest(self) -> int:
+        """The newest tick any peer logged a digest for (0: none)."""
+        return max((max(p.digests(), default=0) for p in self.peers), default=0)
