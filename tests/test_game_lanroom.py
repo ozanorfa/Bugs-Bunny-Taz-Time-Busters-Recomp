@@ -37,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bbt import config  # noqa: E402
 from bbt.client import DebugClient, pad  # noqa: E402
-from bbt.game import LEVEL_GRANNY, Player, game_toml_copy, three_player_toml  # noqa: E402
+from bbt.game import LEVEL_GRANNY, PAD_DIGITAL, PAD_TYPES, Player, game_toml_copy, three_player_toml  # noqa: E402
 from bbt.net import _peer_folder, digests, free_tcp_port  # noqa: E402
 
 HOST_MODS = {"bbt.decor/turkish-flag": True, "bbt.quick-start/quick-start": True}
@@ -266,6 +266,13 @@ class LanRoom(unittest.TestCase):
                                      900, 5), "no third character on every PC")
         for _ in range(8):                                # the opening dialogs
             c.press(pad("cross")); c.wait_frames(150)
+        # BUGS #64: every seat reaches the game as a digital pad. The
+        # launchers write p1_mode = "analog" and multitap_analog = true; on an
+        # analog seat the game walks a hero when the stick is not pushed all
+        # the way, and Daffy ignores the stick. game.toml's lock_mode wins.
+        for i, (_, cc, _) in enumerate(self.procs):
+            self.assertEqual(list(cc.read(PAD_TYPES, 2)), [PAD_DIGITAL] * 2,
+                             f"peer {i}: the game's pad types (slots 0 and 1)")
         # the third PC's own pad drives the third character
         third = self.procs[2][1]
         clone = lambda cc: cc.u32(int(cc.mod_cmd("bbt.p3actor", "show")["state"], 16) + 4)
