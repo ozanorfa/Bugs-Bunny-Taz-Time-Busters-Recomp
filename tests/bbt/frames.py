@@ -57,21 +57,34 @@ def summarize(deltas: list[tuple[int, float]], nodes_max: int | None = None,
     over k > 1 frame numbers (skipped stamps); lost: frames not seen."""
     ms = sorted(d for _, d in deltas)
     gaps = gaps or []
+    p50 = round(percentile(ms, 50), 1)
+    long = [[f, round(d)] for f, d in deltas if d >= LONG_MS]
     out = {
         "frames": len(ms),
-        "p50_ms": round(percentile(ms, 50), 1),
+        "p50_ms": p50,
         "p95_ms": round(percentile(ms, 95), 1),
         "p99_ms": round(percentile(ms, 99), 1),
         "max_ms": round(ms[-1], 1) if ms else 0.0,
-        "long": [[f, round(d)] for f, d in deltas if d >= LONG_MS][:20],
+        "long_frames": len(long),
+        "long": long[:20],
         "skipped_stamps": sum(k - 1 for _, k, _ in gaps),
         "gaps": [[f, k, round(d)] for f, k, d in gaps][:20],
+        # every gap is checked, not only the 20 shown (outside review, 2026-12-15)
+        "stalls": [[f, k, round(d)] for f, k, d in gaps if likely_stall(k, d, p50)],
         "lost_frames": lost,
     }
     if nodes_max is not None:
         out["gpu_nodes_max"] = nodes_max
         out["gpu_nodes_rose"] = nodes_rose
     return out
+
+
+def likely_stall(k: int, ms: float, p50: float) -> bool:
+    """An interval of `ms` over k > 1 frames (skipped stamps) that holds a
+    frame of 1 s or more: what is left after k - 1 typical frames. Only for
+    short intervals, where the estimate means something; a long one at
+    normal speed is many frames."""
+    return k <= ESTIMATE_K and ms - (k - 1) * p50 >= STALL_MS and ms / k < STALL_MS
 
 
 def problems(ft: dict | None, where: str) -> list[str]:
@@ -85,8 +98,8 @@ def problems(ft: dict | None, where: str) -> list[str]:
         out.append(f"{where}: a frame of {ft['max_ms'] / 1000:.1f} s")
     if ft.get("lost_frames"):
         out.append(f"{where}: {ft['lost_frames']} frames overwritten in the ring before they were read")
-    for frame, k, ms in ft.get("gaps", []):
-        if k <= ESTIMATE_K and ms - (k - 1) * ft.get("p50_ms", 0) >= STALL_MS and ms / k < STALL_MS:
+    for frame, k, ms in ft["stalls"] if "stalls" in ft else ft.get("gaps", []):
+        if likely_stall(k, ms, ft.get("p50_ms", 0)):
             out.append(f"{where}: {ms / 1000:.1f} s over {k} frames at frame {frame} "
                        f"(a skipped stamp; likely a stall)")
     if ft.get("gpu_nodes_max", 0) >= RING_NODES and ft.get("gpu_nodes_rose", True):

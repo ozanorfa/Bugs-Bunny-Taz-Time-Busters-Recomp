@@ -4,14 +4,15 @@ rollback mode, each in a hidden OpenGL window, the 3-player config, p3 =
 Daffy, Two views, Quick start), random play on every seat.
 
 Not part of run_tests.py (it runs ~10 minutes of play). Each peer's own pad
-drives its own seat. Checked every minute: every peer still answers, no
-desync is reported, no own-view draw hit the watchdog, each peer draws only
+drives its own seat. Checked every minute: every peer still answers, its
+netplay tick advanced (a match that ended fails), no desync is reported, no own-view draw hit the watchdog, each peer draws only
 its own seat's view and drew it during that minute, no frame took a second
 or more and no GPU list looped (tests/bbt/frames.py); at the end the machine
 digests of all three agree over the whole match, and the peers logged
 digests well after the level load (a comparison of no ticks fails) and up
 to near the newest digest any peer logged (a peer that stopped logging
-fails; the Fighting Force session's rule, 256 ticks).
+fails; the Fighting Force session's rule, 256 ticks) and near the peers'
+own ticks at the last check (all peers that stopped logging together fail).
 Results: build-tests/out/soak_net/report.json.
 
 Link: --lag MS (one-way delay added on every peer, the framework's link
@@ -71,7 +72,8 @@ def rollbacks(log: Path) -> int:
 def match_problems(report: dict) -> list[str]:
     """Everything in a soak report that fails the soak (see the docstring)."""
     out = []
-    if not report.get("compared") or report.get("last_common_tick", 0) <= report.get("loaded_at", 0) + 100:
+    early = not report.get("compared") or report.get("last_common_tick", 0) <= report.get("loaded_at", 0) + 100
+    if early:
         out.append(f"{report.get('compared', 0)} ticks compared, the last at "
                    f"{report.get('last_common_tick', 0)}: no digests after the level load "
                    f"(~{report.get('loaded_at', 0)})")
@@ -79,6 +81,15 @@ def match_problems(report: dict) -> list[str]:
     if gap > COMPARE_TAIL:
         out.append(f"the comparison stops {gap} ticks before the newest digest a peer logged "
                    f"({report.get('newest_tick')}): a peer stopped logging")
+    # The peers' own netplay ticks (the digests' time base) at the last check:
+    # digests that stop together while the match goes on, or a match that
+    # ended on every PC while the games run on (BUGS #69), are no pass
+    # (outside review, 2026-12-15).
+    rows = report.get("checks", [])
+    ticks = [pr["tick"] for pr in rows[-1]["peers"] if pr.get("tick")] if rows else []
+    if gap <= COMPARE_TAIL and not early and ticks and min(ticks) - report.get("last_common_tick", 0) > COMPARE_TAIL:
+        out.append(f"the comparison stops at tick {report.get('last_common_tick')}, but every peer was "
+                   f"at tick {min(ticks)} or later at the last check: the peers stopped logging digests")
     if report.get("digest_mismatches"):
         out.append(f"digests differ at ticks {report['digest_mismatches'][:5]}")
     # with the own view on, every peer draws its own seat's view every minute
@@ -86,11 +97,18 @@ def match_problems(report: dict) -> list[str]:
     # is out would watch a teammate's view instead)
     own_view = report.get("own_view", True)
     last_own: dict[int, int] = {}
+    last_tick: dict[int, int] = {}
     for row in report.get("checks", []):
         for pr in row["peers"]:
             where = f"minute {row['minute']}, peer {pr['slot']}"
             if pr.get("desync"):
                 out.append(f"{where}: desync {pr['desync']}")
+            if "tick" in pr:                    # reports before 2026-12-15 lack it
+                if not pr["tick"]:
+                    out.append(f"{where}: no netplay tick (the match ended?)")
+                elif pr["tick"] <= last_tick.get(pr["slot"], 0):
+                    out.append(f"{where}: the match did not advance (tick {pr['tick']})")
+                last_tick[pr["slot"]] = pr["tick"] or 0
             if pr.get("watchdog"):
                 out.append(f"{where}: own-view watchdog {pr['watchdog']}")
             if own_view:

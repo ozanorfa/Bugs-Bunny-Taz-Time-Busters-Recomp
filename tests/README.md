@@ -195,8 +195,9 @@ Long soaks, run by hand (not by `run_tests.py`):
   three seats, spawn / error counters / speed per level, frame times
   (p50 / p95 / p99 / max, `tests/bbt/frames.py`) and the largest GPU list,
   a screenshot; restarts the game when a level does not load or 2-player
-  mode is lost. It fails on a game that did not boot or stopped answering,
-  a played level without the third character, error counters, overwritten
+  mode is lost. It fails on a game that did not boot or stopped answering
+  (also while going back to level 4 after an id that did not load), a
+  played level without the third character, error counters, overwritten
   textures, a frame of 1 s or more, or a GPU list that loops; an id that
   does not load is no failure. `--window` runs a hidden OpenGL window with
   the players' renderer settings instead of headless, for real frame times.
@@ -204,8 +205,10 @@ Long soaks, run by hand (not by `run_tests.py`):
 - `python3 tests/soak_netplay.py [minutes]` — three netplay peers with
   their own views, random play on every peer's own pad; checks every minute
   (desync, watchdog, each peer drew its own view and only that, no frame of
-  1 s or more, no looping GPU list) and the digests at the end (it fails
-  when the peers logged no digests well after the level load)
+  1 s or more, no looping GPU list, each peer's netplay tick advanced) and
+  the digests at the end (it fails when the peers logged no digests well
+  after the level load, or stopped logging before the newest digest or
+  before their own ticks at the last check)
   (rollback-aware: a digest from a tick that was later replayed is not
   compared). `--lag MS --jitter MS --loss PCT` run it over the framework's
   link simulator (`RNET_SIM_*`), so rollbacks really happen; the report

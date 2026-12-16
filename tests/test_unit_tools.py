@@ -498,15 +498,34 @@ class SoakVerdicts(unittest.TestCase):
                 self.assertIn(what, found[0])
         self.assertEqual(tour.tour_problems([{"level": 9, "result": "did not load"}]),
                          ["no level was played"])
+        # going back to level 4 after an id that did not load: a reboot is
+        # fine, a game that stopped is not (outside review, 2026-12-15)
+        rebooted = {"level": 9, "result": "did not load", "recovery": "level 4 did not load; booted again"}
+        self.assertEqual(tour.tour_problems(ok + [rebooted]), [])
+        stopped = dict(rebooted, recovery_failed="the frame counter stopped at 9120")
+        self.assertEqual(tour.tour_problems(ok + [stopped]),
+                         ["level 9: going back to level 4 afterwards: the frame counter stopped at 9120"])
+        # how a stopped game is told from a running one
+        from types import SimpleNamespace as NS
+        from unittest import mock
+        frames_seen = iter([9120, 9120, 500, 620])
+        g = NS(proc=NS(poll=lambda: None, returncode=None), client=NS(frame=lambda: next(frames_seen)))
+        with mock.patch.object(tour.time, "sleep"):
+            self.assertEqual(tour.game_stopped(g), "the frame counter stopped at 9120")
+            self.assertIsNone(tour.game_stopped(g))
+            self.assertEqual(tour.game_stopped(NS(proc=NS(poll=lambda: 3, returncode=3), client=None)),
+                             "the game exited (3)")
 
     @staticmethod
     def match(own_view=True, **kw):
-        peer = lambda slot, own: {"slot": slot, "desync": 0, "watchdog": 0, "own_view": own,
-                                  "other_views": 0, "frame_times": {"frames": 2000, "max_ms": 50.0, "gpu_nodes_max": 900}}
+        peer = lambda slot, own, tick: {"slot": slot, "desync": 0, "watchdog": 0, "own_view": own,
+                                        "other_views": 0, "tick": tick,
+                                        "frame_times": {"frames": 2000, "max_ms": 50.0, "gpu_nodes_max": 900}}
         r = {"own_view": own_view, "compared": 1200, "last_common_tick": 9000, "newest_tick": 9100,
              "loaded_at": 1400,
              "digest_mismatches": [],
-             "checks": [{"minute": m, "peers": [peer(s, 100 * m if own_view else 0) for s in range(3)]}
+             "checks": [{"minute": m, "peers": [peer(s, 100 * m if own_view else 0, 5400 + 3600 * (m - 1) + s)
+                                                for s in range(3)]}
                         for m in (1, 2)]}
         r.update(kw)
         return r
@@ -534,6 +553,21 @@ class SoakVerdicts(unittest.TestCase):
         slow = self.match()
         slow["checks"][1]["peers"][0]["frame_times"]["max_ms"] = 2500.0
         self.assertEqual(soak.match_problems(slow), ["minute 2, peer 0: a frame of 2.5 s"])
+        # every peer stops logging at once while the match goes on, and a
+        # match that stopped advancing (outside review, 2026-12-15)
+        together = self.match(compared=1, last_common_tick=1601, newest_tick=1601)
+        found = soak.match_problems(together)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("the peers stopped logging digests", found[0])
+        ended = self.match()
+        ended["checks"][1]["peers"][1]["tick"] = ended["checks"][0]["peers"][1]["tick"]
+        self.assertEqual(soak.match_problems(ended), ["minute 2, peer 1: the match did not advance (tick 5401)"])
+        gone = self.match()
+        gone["checks"][1]["peers"][2]["tick"] = None
+        self.assertEqual(soak.match_problems(gone), ["minute 2, peer 2: no netplay tick (the match ended?)"])
+        for pr in (old := self.match())["checks"][1]["peers"]:
+            del pr["tick"]                                  # a report from before the check
+        self.assertEqual(soak.match_problems(old), [])
 
     def test_frame_times(self):
         from bbt import frames
@@ -594,6 +628,17 @@ class SoakVerdicts(unittest.TestCase):
                                                          (10, 3002 * 16_667), (11, 3003 * 16_667)]
         got = frames.FrameTimes(Ring(calm)).take()
         self.assertEqual((got["skipped_stamps"], frames.problems(got, "c")), (2950, []))
+        # every gap is checked for a stall, not only the 20 in the report
+        # (outside review, 2026-12-15)
+        for pos in (20, 21, 40):
+            gaps = [(100 * i, 2, 34.0) for i in range(1, pos)] + [(5000, 2, 1400.0)]
+            deltas = [(i, 17.0) for i in range(3000)] + [(9000 + i, d / k) for _, k, d in gaps for i in range(k)]
+            ft = frames.summarize(deltas, gaps=gaps)
+            with self.subTest(gap=pos):
+                self.assertEqual(len(ft["gaps"]), 20)
+                self.assertEqual(frames.problems(ft, "g"),
+                                 ["g: 1.4 s over 2 frames at frame 5000 (a skipped stamp; likely a stall)"])
+        self.assertEqual(frames.summarize([(1, 120.0), (2, 17.0), (3, 150.0)])["long_frames"], 2)
         # frames the ring overwrote before they were read fail the run
         self.assertEqual(frames.problems({"frames": 100, "lost_frames": 7}, "w"),
                          ["w: 7 frames overwritten in the ring before they were read"])

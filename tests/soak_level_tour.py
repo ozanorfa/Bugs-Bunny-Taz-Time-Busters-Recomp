@@ -13,10 +13,12 @@ level that does not load in time, or a game that stops answering, is
 recorded and the game is started again for the next id.
 
 The tour fails (exit 1) on: a game that did not boot or stopped answering
-(BUGS #60 shows as one), a played level without the third character, the
-mod's error counters, his textures overwritten, a frame of a second or more,
-a GPU list that loops onto itself. An id that does not load is no failure:
-most ids are not playable levels. Results:
+(BUGS #60 shows as one), a game that stopped while going back to level 4
+after an id that did not load, a played level without the third character,
+the mod's error counters, his textures overwritten, a frame of a second or
+more, a GPU list that loops onto itself. An id that does not load is no
+failure: most ids are not playable levels; if level 4 then does not load
+either, the game is booted again and the entry says so (`recovery`). Results:
 build-tests/out/soak_tour/report.json and the screenshots.
 
 Usage (repository root):
@@ -100,6 +102,17 @@ def textures_changed(c) -> list[str]:
     return bad
 
 
+def game_stopped(g) -> str | None:
+    """Why the game no longer runs (None: it still runs). The frame counter
+    must move over about two seconds."""
+    if g.proc and g.proc.poll() is not None:
+        return f"the game exited ({g.proc.returncode})"
+    f0 = g.client.frame()
+    time.sleep(2.0)
+    f1 = g.client.frame()
+    return None if f1 > f0 else f"the frame counter stopped at {f1}"
+
+
 def tour_problems(report: list[dict]) -> list[str]:
     """Everything in a tour report that fails the tour (see the docstring)."""
     out = []
@@ -111,6 +124,8 @@ def tour_problems(report: list[dict]) -> list[str]:
         res = r["result"]
         if res == "boot failed" or res.startswith("no answer"):
             out.append(f"{where}: {res}")
+        if r.get("recovery_failed"):
+            out.append(f"{where}: going back to level 4 afterwards: {r['recovery_failed']}")
         if res == "played":
             if not r.get("spawned"):
                 out.append(f"{where}: no third character")
@@ -171,13 +186,20 @@ def main(argv: list[str]) -> int:
                     entry.update(result="did not load", now=p.level(), frame_times=ft.take())
                     report.append(entry)
                     level += 1
-                    # back to a known state for the next id
+                    # back to a known state for the next id; if level 4 does
+                    # not load either (common after an id that is no level),
+                    # boot again, but a game that stopped is a failure
+                    # (outside review, 2026-12-15)
                     try:
-                        if not p.jump_to_level(4):
-                            break
-                    except Exception:  # noqa: BLE001
-                        break
-                    continue
+                        if p.jump_to_level(4):
+                            continue
+                        entry["recovery"] = "level 4 did not load; booted again"
+                        stopped = game_stopped(g)
+                    except Exception as e:  # noqa: BLE001  (the game stopped answering)
+                        stopped = f"no answer: {e}"
+                    if stopped:
+                        entry.update(recovery_failed=stopped, log=g.log_tail(6))
+                    break
                 c.wait_frames(240)
                 for _ in range(4):
                     c.press(pad("cross")); c.wait_frames(60)
