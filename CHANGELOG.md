@@ -69,6 +69,13 @@ room refuses a guest whose packages are another version. A version marked
 - The launcher no longer labels Own View and Third Character "in development".
 
 ### Fixed
+- **Taz and Daffy run with a gamepad's stick in a match.** A gamepad chosen
+  in the launcher reached the game as an analog pad in a match. The original
+  game then walks a hero slowly while the stick is not pushed all the way or
+  is pushed diagonally, and Daffy did not follow the stick at all, only the
+  d-pad. Every seat is now a plain digital pad, as offline: the stick works
+  like the d-pad, and every hero runs. Measured in matches on our test
+  machine; not yet tried on Windows PCs.
 - **Own view no longer slows a match down.** With every PC showing its own
   player, the game ran at about a third of its speed, with choppy sound. A
   match now skips drawing the shared picture that no PC shows, and the game's

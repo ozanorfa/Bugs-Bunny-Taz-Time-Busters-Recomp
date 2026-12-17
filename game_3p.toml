@@ -76,6 +76,15 @@ guest_cycle_scale_gate = [
 
 [controller]
 default_mode = "digital"
+# Every seat is a plain digital pad, also in a match and on the multitap,
+# whatever the launcher's PLAYER cards or its multitap-analog choice say
+# (main.cpp: a lock with every mode digital also turns multitap_analog off).
+# A gamepad's left stick then acts as the d-pad. On an analog pad the game
+# walks a hero at about a third of the speed while the stick is below 120
+# of 128 (a stick not pushed all the way, or pushed diagonally), and Daffy's
+# input (third_player.c) reads buttons only, so he ignored the stick
+# (BUGS #64, NOTES "Analog pads").
+lock_mode = true
 # Player 1 = the first connected gamepad, and the keyboard keys work too
 # (the runtime merges each seat's keyboard binds into its device). On every
 # PC in a match the local player is player 1. A player's own settings.toml
